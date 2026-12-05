@@ -13,13 +13,13 @@ import (
 type Kind uint8
 
 const (
-	KindUnknown        Kind = iota // a bug or an unexpected failure
-	KindInvalid                    // the request is malformed or breaks a rule
-	KindNotFound                   // the thing asked for does not exist
-	KindConflict                   // the state changed, or the thing already exists
-	KindUnauthenticated            // the caller is not signed in
-	KindForbidden                  // the caller may not do this
-	KindUnavailable                // a dependency is down; retrying may help
+	KindUnknown         Kind = iota // a bug or an unexpected failure
+	KindInvalid                     // the request is malformed or breaks a rule
+	KindNotFound                    // the thing asked for does not exist
+	KindConflict                    // the state changed, or the thing already exists
+	KindUnauthenticated             // the caller is not signed in
+	KindForbidden                   // the caller may not do this
+	KindUnavailable                 // a dependency is down; retrying may help
 )
 
 var kindNames = [...]string{"unknown", "invalid", "not_found", "conflict", "unauthenticated", "forbidden", "unavailable"}
