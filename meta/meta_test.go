@@ -29,3 +29,13 @@ func TestRequestIDAndCaller(t *testing.T) {
 		t.Errorf("log line misses metadata: %s", out)
 	}
 }
+
+func TestCausationID(t *testing.T) {
+	ctx := context.Background()
+	if CausationID(ctx) != "" || WithCausationID(ctx, "") != ctx {
+		t.Error("empty")
+	}
+	if CausationID(WithCausationID(ctx, "evt_1")) != "evt_1" {
+		t.Error("CausationID")
+	}
+}
