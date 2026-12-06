@@ -9,6 +9,7 @@ import (
 	"sync"
 
 	"github.com/gokoda/core/ddd"
+	"github.com/gokoda/core/meta"
 )
 
 // Mux routes messages to handlers by event name. The zero value is ready to
@@ -47,9 +48,11 @@ func (m *Mux) HandleFunc(name string, h func(ctx context.Context, msg Message) e
 }
 
 // Dispatch calls every handler registered for msg.Name, in order, with a
-// context that carries msg (see MessageFrom). All handlers run even if one
-// fails; their errors are joined. A message with no handlers is ignored and
-// Dispatch returns nil.
+// context that carries msg (see MessageFrom), the message's request ID if
+// the context has none, and msg.ID as the causation ID (see core/meta), so
+// events recorded by the handlers point back at this one. All handlers run
+// even if one fails; their errors are joined. A message with no handlers is
+// ignored and Dispatch returns nil.
 func (m *Mux) Dispatch(ctx context.Context, msg Message) error {
 	m.mu.RLock()
 	hs := m.handlers[msg.Name]
@@ -58,6 +61,10 @@ func (m *Mux) Dispatch(ctx context.Context, msg Message) error {
 		return nil
 	}
 	ctx = WithMessage(ctx, msg)
+	if meta.RequestID(ctx) == "" {
+		ctx = meta.WithRequestID(ctx, msg.Headers[HeaderRequestID])
+	}
+	ctx = meta.WithCausationID(ctx, msg.ID)
 	var errs []error
 	for _, h := range hs {
 		if err := h(ctx, msg); err != nil {

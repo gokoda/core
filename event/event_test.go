@@ -10,6 +10,7 @@ import (
 
 	"github.com/gokoda/core/ddd"
 	"github.com/gokoda/core/errs"
+	"github.com/gokoda/core/meta"
 )
 
 type approved struct {
@@ -39,7 +40,7 @@ func TestMarshal(t *testing.T) {
 		t.Fatalf("len = %d", len(msgs))
 	}
 	m := msgs[0]
-	if m.ID != "" || m.Name != "payrun.approved" || m.Key != "run_1" || m.Time.IsZero() || string(m.Data) != `{"by":"ada"}` {
+	if !strings.HasPrefix(m.ID, "evt_") || m.Name != "payrun.approved" || m.Key != "run_1" || m.Time.IsZero() || string(m.Data) != `{"by":"ada"}` {
 		t.Errorf("message = %+v", m)
 	}
 	if string(msgs[1].Data) != `{"amount":500}` {
@@ -170,4 +171,42 @@ func TestMuxConcurrent(t *testing.T) {
 		})
 	}
 	wg.Wait()
+}
+
+func TestMarshalCarriesTraceHeaders(t *testing.T) {
+	p := &payRun{Root: ddd.Root{ID: "run_1", Version: 2}}
+	p.Record(approved{By: "ada"})
+	ctx := meta.WithCausationID(meta.WithRequestID(context.Background(), "req_1"), "evt_0")
+	msgs, _ := Marshal(ddd.PullEvents(ctx, p)...)
+	h := msgs[0].Headers
+	if h[HeaderRequestID] != "req_1" || h[HeaderCausationID] != "evt_0" || h[HeaderAggregateType] != "payRun" || h[HeaderAggregateVersion] != "3" {
+		t.Errorf("headers = %v", h)
+	}
+	bare, _ := Marshal(ddd.Envelope{Event: approved{}, Name: "payrun.approved"})
+	if bare[0].Headers != nil {
+		t.Errorf("no facts, no headers: %v", bare[0].Headers)
+	}
+}
+
+func TestDispatchSetsCausationAndCorrelation(t *testing.T) {
+	mux := NewMux()
+	var got []string
+	Handle(mux, func(ctx context.Context, e approved) error {
+		// An aggregate saved here records events caused by this message.
+		q := &payRun{Root: ddd.Root{ID: "run_2"}}
+		q.Record(&paid{})
+		env := ddd.Events(ctx, q)[0]
+		got = append(got, meta.RequestID(ctx), meta.CausationID(ctx), env.CorrelationID, env.CausationID)
+		return nil
+	})
+	msg := Message{ID: "evt_1", Name: "payrun.approved", Data: []byte(`{}`), Headers: map[string]string{HeaderRequestID: "req_9"}}
+	_ = mux.Dispatch(context.Background(), msg)
+	if strings.Join(got, ",") != "req_9,evt_1,req_9,evt_1" {
+		t.Errorf("got %v", got)
+	}
+	got = nil
+	_ = mux.Dispatch(meta.WithRequestID(context.Background(), "req_ctx"), msg)
+	if got[0] != "req_ctx" {
+		t.Errorf("a request ID already in the context wins: %v", got)
+	}
 }

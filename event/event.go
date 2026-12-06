@@ -19,6 +19,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"strconv"
 	"time"
 
 	"github.com/gokoda/core/ddd"
@@ -41,8 +42,19 @@ type Publisher interface {
 	Publish(ctx context.Context, msgs ...Message) error
 }
 
-// Marshal encodes envelopes, usually straight from ddd.Root.PullEvents, as
-// JSON messages. Message IDs are left empty for the publisher to assign.
+// Header names for the envelope facts Marshal carries. The request ID key
+// matches the one the HTTP, gRPC and Pulsar adapters propagate.
+const (
+	HeaderRequestID        = "x-request-id"   // correlation: the request that led to the event
+	HeaderCausationID      = "x-causation-id" // the event whose handling recorded this one
+	HeaderAggregateType    = "aggregate-type"
+	HeaderAggregateVersion = "aggregate-version"
+)
+
+// Marshal encodes envelopes, usually from ddd.Events or ddd.PullEvents, as
+// JSON messages. The envelope's event ID becomes the message ID, and its
+// correlation and causation IDs and aggregate type and version travel as
+// headers.
 func Marshal(envs ...ddd.Envelope) ([]Message, error) {
 	out := make([]Message, 0, len(envs))
 	for _, env := range envs {
@@ -50,11 +62,28 @@ func Marshal(envs ...ddd.Envelope) ([]Message, error) {
 		if err != nil {
 			return nil, fmt.Errorf("event: encode %s: %w", env.Name, err)
 		}
+		headers := map[string]string{}
+		set := func(k, v string) {
+			if v != "" {
+				headers[k] = v
+			}
+		}
+		set(HeaderRequestID, env.CorrelationID)
+		set(HeaderCausationID, env.CausationID)
+		set(HeaderAggregateType, env.AggregateType)
+		if env.AggregateVersion > 0 {
+			set(HeaderAggregateVersion, strconv.FormatInt(env.AggregateVersion, 10))
+		}
+		if len(headers) == 0 {
+			headers = nil
+		}
 		out = append(out, Message{
-			Name: env.Name,
-			Key:  env.AggregateID,
-			Time: env.OccurredAt,
-			Data: data,
+			ID:      env.ID,
+			Name:    env.Name,
+			Key:     env.AggregateID,
+			Time:    env.OccurredAt,
+			Headers: headers,
+			Data:    data,
 		})
 	}
 	return out, nil
