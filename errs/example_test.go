@@ -3,7 +3,7 @@ package errs_test
 import (
 	"fmt"
 
-	"gokoda.dev/core/errs"
+	"github.com/gokoda/core/errs"
 )
 
 func Example() {

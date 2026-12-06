@@ -80,7 +80,7 @@ func TestRootTagsAndJSON(t *testing.T) {
 	f, _ := reflect.TypeFor[Root]().FieldByName("ID")
 	v, _ := reflect.TypeFor[Root]().FieldByName("Version")
 	if f.Tag.Get("db") != "id,pk" || v.Tag.Get("db") != "version,version" {
-		t.Error("Root db tags changed; gokoda.dev/orm depends on them")
+		t.Error("Root db tags changed; github.com/gokoda/orm depends on them")
 	}
 	p := payRun{Root: Root{ID: "run_1", Version: 2}, Status: "draft"}
 	p.Record(paid{})

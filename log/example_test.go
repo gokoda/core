@@ -5,7 +5,7 @@ import (
 	"log/slog"
 	"os"
 
-	"gokoda.dev/core/log"
+	"github.com/gokoda/core/log"
 )
 
 func Example() {

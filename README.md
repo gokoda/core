@@ -2,10 +2,10 @@
 
 **Gokoda** = **Go** + **okada**, the motorbike taxi that gets you anywhere in Salone (Sierra Leone): quick, light, and through any traffic.
 
-`gokoda.dev/core` is the foundation of the Gokoda toolkit for building Go services with domain-driven design and event-driven patterns. It has no infrastructure dependencies; adapters for Postgres, Pulsar, Elasticsearch, Redis, gRPC and HTTP live in `gokoda.dev/plug`, and the ORM in `gokoda.dev/orm`.
+`github.com/gokoda/core` is the foundation of the Gokoda toolkit for building Go services with domain-driven design and event-driven patterns. It has no infrastructure dependencies; adapters for Postgres, Pulsar, Elasticsearch, Redis, gRPC and HTTP live in `github.com/gokoda/plug`, and the ORM in `github.com/gokoda/orm`.
 
 ```sh
-go get gokoda.dev/core
+go get github.com/gokoda/core
 ```
 
 ## Quick start
@@ -44,10 +44,10 @@ constructors and hand them to `app.Add`.
 
 | Module | Purpose |
 | --- | --- |
-| `gokoda.dev/core` | This module |
-| `gokoda.dev/plug` | Infrastructure adapters (`plug/pg`, `plug/http`, `plug/grpc-server`, `plug/grpc-client`, `plug/pulsar`, `plug/redis`, `plug/es`) |
-| `gokoda.dev/orm` | Light ORM on Postgres: typed repositories, query builder, transactions, optimistic locking and the outbox |
-| `gokoda.dev/ids` | Sortable, prefixed IDs (`emp_01JF…`) |
+| `github.com/gokoda/core` | This module |
+| `github.com/gokoda/plug` | Infrastructure adapters (`plug/pg`, `plug/http`, `plug/grpc-server`, `plug/grpc-client`, `plug/pulsar`, `plug/redis`, `plug/es`) |
+| `github.com/gokoda/orm` | Light ORM on Postgres: typed repositories, query builder, transactions, optimistic locking and the outbox |
+| `github.com/gokoda/ids` | Sortable, prefixed IDs (`emp_01JF…`) |
 
 ## Licence
 

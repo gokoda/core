@@ -5,8 +5,8 @@ import (
 	"errors"
 	"testing"
 
-	"gokoda.dev/core/errs"
-	"gokoda.dev/core/money"
+	"github.com/gokoda/core/errs"
+	"github.com/gokoda/core/money"
 )
 
 func TestApplyRoundsHalfAwayFromZero(t *testing.T) {

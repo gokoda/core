@@ -28,8 +28,8 @@ import (
 	"syscall"
 	"time"
 
-	"gokoda.dev/core/health"
-	"gokoda.dev/core/log"
+	"github.com/gokoda/core/health"
+	"github.com/gokoda/core/log"
 )
 
 // Component is anything with a lifecycle: a server, a consumer, a pool.

@@ -3,7 +3,7 @@ package money_test
 import (
 	"fmt"
 
-	"gokoda.dev/core/money"
+	"github.com/gokoda/core/money"
 )
 
 func Example() {

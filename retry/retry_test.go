@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"gokoda.dev/core/errs"
+	"github.com/gokoda/core/errs"
 )
 
 var fast = WithBackoff(Backoff{Initial: time.Microsecond, Max: time.Microsecond})

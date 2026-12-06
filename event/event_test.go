@@ -8,8 +8,8 @@ import (
 	"testing"
 	"time"
 
-	"gokoda.dev/core/ddd"
-	"gokoda.dev/core/errs"
+	"github.com/gokoda/core/ddd"
+	"github.com/gokoda/core/errs"
 )
 
 type approved struct {

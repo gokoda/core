@@ -8,7 +8,7 @@ import (
 	"slices"
 	"sync"
 
-	"gokoda.dev/core/ddd"
+	"github.com/gokoda/core/ddd"
 )
 
 // Mux routes messages to handlers by event name. The zero value is ready to

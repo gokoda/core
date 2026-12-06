@@ -16,7 +16,7 @@ import (
 	"strconv"
 	"strings"
 
-	"gokoda.dev/core/errs"
+	"github.com/gokoda/core/errs"
 )
 
 // ErrCurrencyMismatch is returned when two amounts in different currencies

@@ -3,8 +3,8 @@ package ddd_test
 import (
 	"fmt"
 
-	"gokoda.dev/core/ddd"
-	"gokoda.dev/core/errs"
+	"github.com/gokoda/core/ddd"
+	"github.com/gokoda/core/errs"
 )
 
 type PayRun struct {

@@ -18,7 +18,7 @@ import (
 	"math/rand/v2"
 	"time"
 
-	"gokoda.dev/core/errs"
+	"github.com/gokoda/core/errs"
 )
 
 // Backoff computes the wait before each retry: Initial, then multiplied by

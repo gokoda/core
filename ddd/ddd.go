@@ -23,7 +23,7 @@
 //	}
 //
 // A repository saves the aggregate and the events from PullEvents in one
-// transaction (gokoda.dev/orm does this with its outbox).
+// transaction (github.com/gokoda/orm does this with its outbox).
 package ddd
 
 import (
@@ -48,7 +48,7 @@ type Envelope struct {
 }
 
 // Root is embedded in an aggregate. ID and Version are exported so ORMs and
-// encoders map them like any other field; the db tags match gokoda.dev/orm.
+// encoders map them like any other field; the db tags match github.com/gokoda/orm.
 // Version is the version the aggregate was loaded at: repositories update
 // "WHERE version = Version" and then increment it.
 type Root struct {

@@ -1,6 +1,6 @@
 // Package health runs named health checks concurrently and reports the
 // result. An app.App owns one Registry and fills it from its components;
-// the HTTP and gRPC servers in gokoda.dev/plug serve it as /readyz and the
+// the HTTP and gRPC servers in github.com/gokoda/plug serve it as /readyz and the
 // gRPC health service.
 //
 //	var checks health.Registry

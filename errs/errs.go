@@ -7,7 +7,7 @@
 //	}
 //
 // An Error's Message is safe to show to callers; the wrapped cause is not.
-// Adapters in gokoda.dev/plug translate driver errors into kinds, and the
+// Adapters in github.com/gokoda/plug translate driver errors into kinds, and the
 // HTTP and gRPC servers turn kinds into status codes.
 package errs
 

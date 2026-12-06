@@ -4,8 +4,8 @@ import (
 	"context"
 	"fmt"
 
-	"gokoda.dev/core/ddd"
-	"gokoda.dev/core/event"
+	"github.com/gokoda/core/ddd"
+	"github.com/gokoda/core/event"
 )
 
 type PayRun struct{ ddd.Root }

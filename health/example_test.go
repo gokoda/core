@@ -5,7 +5,7 @@ import (
 	"errors"
 	"fmt"
 
-	"gokoda.dev/core/health"
+	"github.com/gokoda/core/health"
 )
 
 func Example() {

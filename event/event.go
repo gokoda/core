@@ -10,8 +10,8 @@
 //	event.Handle(mux, func(ctx context.Context, e PayRunApproved) error { … })
 //	err = mux.Dispatch(ctx, msg)
 //
-// Core has no broker: gokoda.dev/plug/pulsar publishes and consumes
-// Messages, and gokoda.dev/orm's outbox stores them. A Mux is itself a
+// Core has no broker: github.com/gokoda/plug/pulsar publishes and consumes
+// Messages, and github.com/gokoda/orm's outbox stores them. A Mux is itself a
 // Publisher that dispatches in-process, which is all most unit tests need.
 package event
 
@@ -21,8 +21,8 @@ import (
 	"fmt"
 	"time"
 
-	"gokoda.dev/core/ddd"
-	"gokoda.dev/core/errs"
+	"github.com/gokoda/core/ddd"
+	"github.com/gokoda/core/errs"
 )
 
 // Message is an encoded event as it travels through a broker or outbox.

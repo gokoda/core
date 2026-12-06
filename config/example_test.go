@@ -5,7 +5,7 @@ import (
 	"os"
 	"time"
 
-	"gokoda.dev/core/config"
+	"github.com/gokoda/core/config"
 )
 
 type DB struct {

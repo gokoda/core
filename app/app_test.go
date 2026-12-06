@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"gokoda.dev/core/log"
+	"github.com/gokoda/core/log"
 )
 
 // recorder logs lifecycle calls in order.

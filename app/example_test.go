@@ -6,8 +6,8 @@ import (
 	"os"
 	"time"
 
-	"gokoda.dev/core/app"
-	"gokoda.dev/core/log"
+	"github.com/gokoda/core/app"
+	"github.com/gokoda/core/log"
 )
 
 func Example() {

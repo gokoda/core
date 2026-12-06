@@ -5,8 +5,8 @@ import (
 	"fmt"
 	"time"
 
-	"gokoda.dev/core/errs"
-	"gokoda.dev/core/retry"
+	"github.com/gokoda/core/errs"
+	"github.com/gokoda/core/retry"
 )
 
 func Example() {
