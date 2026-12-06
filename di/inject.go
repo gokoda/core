@@ -92,7 +92,7 @@ func autoBindable(t reflect.Type) bool {
 	if t.Kind() != reflect.Pointer || t.Elem().Kind() != reflect.Struct || t.Elem().Name() == "" {
 		return false
 	}
-	pkg := t.Elem().PkgPath()
+	pkg := strings.TrimSuffix(t.Elem().PkgPath(), "_test") // external test packages belong to their module
 	if main := mainModule(); main != "" {
 		return pkg == main || strings.HasPrefix(pkg, main+"/")
 	}
