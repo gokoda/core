@@ -35,6 +35,7 @@ if err := a.Run(context.Background()); err != nil {        // SIGINT/SIGTERM sto
 | `health` | Concurrent health checks with timeouts, served by the HTTP and gRPC adapters |
 | `ddd` | Aggregate root with `ID` and `Version`, and recorded domain events |
 | `event` | Event `Message`, the `Publisher` port, JSON encoding and a typed `Mux`, which is also an in-memory publisher |
+| `meta` | Request ID and calling service carried in the context, added to logs, propagated by the HTTP and gRPC adapters |
 | `money` | Exact amounts in minor units, per-currency decimals, and splits that never lose a cent |
 
 There is no global state, no `init()` side effect and no dependency injection framework: build things with
