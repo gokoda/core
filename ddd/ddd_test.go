@@ -1,10 +1,14 @@
 package ddd
 
 import (
+	"context"
 	"encoding/json"
 	"reflect"
+	"strings"
 	"testing"
 	"time"
+
+	"github.com/gokoda/core/meta"
 )
 
 type approved struct{ By string }
@@ -90,5 +94,41 @@ func TestRootTagsAndJSON(t *testing.T) {
 	}
 	if string(b) != `{"id":"run_1","version":2,"status":"draft"}` {
 		t.Errorf("json = %s", b)
+	}
+}
+
+type namedRun struct{ Root }
+
+func (*namedRun) AggregateType() string { return "payroll.run" }
+
+func TestEnvelopeFacts(t *testing.T) {
+	p := &payRun{Root: Root{ID: "run_1", Version: 4}}
+	p.Record(approved{By: "ada"})
+	p.Record(paid{Amount: 5})
+	evs := p.Events()
+	if !strings.HasPrefix(evs[0].ID, "evt_") || evs[0].ID == evs[1].ID {
+		t.Errorf("event IDs = %s, %s", evs[0].ID, evs[1].ID)
+	}
+	if evs[0].AggregateVersion != 5 || evs[1].AggregateVersion != 5 {
+		t.Errorf("events should carry the version after the next save: %d", evs[0].AggregateVersion)
+	}
+
+	ctx := meta.WithCausationID(meta.WithRequestID(context.Background(), "req_1"), "evt_cause")
+	got := Events(ctx, p)
+	if got[0].AggregateType != "payRun" || got[0].CorrelationID != "req_1" || got[0].CausationID != "evt_cause" {
+		t.Errorf("completed envelope = %+v", got[0])
+	}
+	if len(p.Events()) != 2 {
+		t.Error("Events must not clear")
+	}
+	pulled := PullEvents(context.Background(), p)
+	if len(pulled) != 2 || pulled[0].CorrelationID != "" || len(p.Events()) != 0 {
+		t.Errorf("PullEvents = %+v", pulled)
+	}
+
+	n := &namedRun{}
+	n.Record(approved{})
+	if Events(context.Background(), n)[0].AggregateType != "payroll.run" || TypeOf(n) != "payroll.run" {
+		t.Error("Typed should choose the aggregate type")
 	}
 }
