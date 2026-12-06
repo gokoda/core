@@ -1,8 +1,8 @@
 // Package di is an optional dependency-injection container. Register
 // constructors; the container calls each with dependencies resolved from
 // its parameter types, once, and hands the components it built to app.App
-// in dependency order. It also fills struct fields tagged `inject`, as the
-// gok injector did.
+// in dependency order. It also fills struct fields tagged `inject`, for
+// code that prefers field injection to constructor parameters.
 //
 //	c := di.New()
 //	di.Supply(c, cfg.Postgres)                   // a ready value
