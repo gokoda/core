@@ -33,13 +33,14 @@ if err := a.Run(context.Background()); err != nil {        // SIGINT/SIGTERM sto
 | `errs` | Error kinds (invalid, not found, conflict, precondition…) with safe messages and codes, mapped to HTTP and gRPC statuses |
 | `retry` | Retry with exponential backoff and jitter; retries only error kinds worth retrying |
 | `health` | Concurrent health checks with timeouts, served by the HTTP and gRPC adapters |
-| `ddd` | Aggregate root with `ID` and `Version`, and recorded domain events |
+| `ddd` | Aggregate root with `ID` and `Version`, recorded events with IDs and trace IDs, a `Repository` port, typed IDs, entities, value objects, violations, rules and specifications |
+| `di` | Optional DI container: constructors resolved by parameter type, `inject` field tags, components handed to `app` in dependency order |
 | `event` | Event `Message`, the `Publisher` port, JSON encoding and a typed `Mux`, which is also an in-memory publisher |
 | `meta` | Request ID and calling service carried in the context, added to logs, propagated by the HTTP and gRPC adapters |
 | `money` | Exact amounts in minor units, per-currency decimals, and splits that never lose a cent |
 
-There is no global state, no `init()` side effect and no dependency injection framework: build things with
-constructors and hand them to `app.Add`.
+There is no global state and no `init()` side effect. Build things with plain constructors and hand them to
+`app.Add`, or let the optional `di` container call those same constructors for you.
 
 ## The Gokoda family
 
