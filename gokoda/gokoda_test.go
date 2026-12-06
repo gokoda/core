@@ -68,9 +68,12 @@ func TestServiceAssemblesAndRuns(t *testing.T) {
 	s := New("payroll").
 		Bind(func(b *Binder) { Bind[repository](b, &repoAdapter{}) }).
 		Modules(storeModule(), NewModule("server", func(b *Binder) error {
-			ProvideWith(b, []any{ctrl}, func(ctx context.Context) (*server, error) {
+			b.ProvideWith([]any{ctrl}, func(h *health.Registry) *server {
+				if ctrl.PayRuns == nil || h == nil {
+					t.Error("ProvideWith must run after its deps are injected")
+				}
 				srv = &server{ctrl: ctrl, up: make(chan struct{})}
-				return srv, nil
+				return srv
 			})
 			return nil
 		}))

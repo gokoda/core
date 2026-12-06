@@ -218,25 +218,43 @@ func Bind[I any](b *Binder, impl any, opts ...di.Option) {
 	provideValue(b.c, impl, append(opts, di.As[I]())...)
 }
 
-// ProvideWith registers a constructor of T that needs values the container
-// must build first, such as a server that needs its controllers with their
-// fields injected. deps are registered as with Use; build runs after them.
-func ProvideWith[T any](b *Binder, deps []any, build func(ctx context.Context) (T, error), opts ...di.Option) {
+// ProvideWith registers ctor like Provide, and makes it run only after
+// deps (registered as with Use) are built with their fields injected. Use
+// it for a constructor that works with those values, such as a server and
+// the controllers it registers:
+//
+//	b.ProvideWith(controllers, func(logger *slog.Logger, h *health.Registry) (*Server, error) {
+//		srv := New(cfg, WithLogger(logger), WithHealth(h))
+//		for _, c := range controllers { c.Register(srv) }
+//		return srv, nil
+//	})
+func (b *Binder) ProvideWith(deps []any, ctor any, opts ...di.Option) {
 	b.Use(deps...)
-	in := []reflect.Type{reflect.TypeFor[context.Context]()}
+	fn := reflect.ValueOf(ctor)
+	ft := fn.Type()
+	if ft.Kind() != reflect.Func {
+		b.Fail(fmt.Errorf("gokoda: ProvideWith: %T is not a function", ctor))
+		return
+	}
+	n := ft.NumIn()
+	if ft.IsVariadic() {
+		n--
+	}
+	in := make([]reflect.Type, 0, n+len(deps))
+	for i := range n {
+		in = append(in, ft.In(i))
+	}
 	for _, d := range deps {
 		in = append(in, reflect.TypeOf(d))
 	}
-	out := []reflect.Type{reflect.TypeFor[T](), reflect.TypeFor[error]()}
-	fn := reflect.MakeFunc(reflect.FuncOf(in, out, false), func(args []reflect.Value) []reflect.Value {
-		v, err := build(args[0].Interface().(context.Context))
-		errv := reflect.Zero(reflect.TypeFor[error]())
-		if err != nil {
-			errv = reflect.ValueOf(&err).Elem()
-		}
-		return []reflect.Value{reflect.ValueOf(&v).Elem(), errv}
+	out := make([]reflect.Type, ft.NumOut())
+	for i := range out {
+		out[i] = ft.Out(i)
+	}
+	wrapped := reflect.MakeFunc(reflect.FuncOf(in, out, false), func(args []reflect.Value) []reflect.Value {
+		return fn.Call(args[:n])
 	})
-	di.Provide(b.c, fn.Interface(), opts...)
+	di.Provide(b.c, wrapped.Interface(), opts...)
 }
 
 // provideValue registers a constructor returning v itself, so the
