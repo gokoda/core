@@ -8,40 +8,37 @@
 go get gokoda.dev/core
 ```
 
+## Quick start
+
+```go
+var cfg struct{ Log log.Config }
+config.MustLoad("PAYRUN", &cfg)                            // PAYRUN_LOG_LEVEL, …
+
+a := app.New("payrun", app.WithLogger(log.New(cfg.Log)))
+a.Add(app.Worker("relay", func(ctx context.Context) error {
+	return relayOutbox(ctx)                                 // runs until shutdown
+}))
+if err := a.Run(context.Background()); err != nil {        // SIGINT/SIGTERM stop it
+	os.Exit(1)
+}
+```
+
 ## Packages
 
 | Package | What it gives you |
 | --- | --- |
-| `app` | Start and stop components in order, with graceful shutdown on SIGINT/SIGTERM |
-| `config` | Load typed settings from environment variables |
-| `log` | Structured logging on top of `log/slog` |
-| `errs` | Error kinds (not found, invalid, conflict…) that map cleanly to gRPC and HTTP codes |
-| `ddd` | Aggregate root and domain event building blocks |
-| `money` | Exact amounts in minor units (cents), so rounding never drifts |
+| `app` | Start components in order, stop them in reverse with a deadline; `app.Worker` for loops, `app.Fail(ctx, err)` for fatal errors, built-in readiness |
+| `config` | Typed settings from environment variables; nested prefixes for adapter configs; secrets masked by `config.Describe` |
+| `log` | `log/slog` with a logger in the context and request-scoped attributes (`log.With(ctx, "request_id", id)`) |
+| `errs` | Error kinds (invalid, not found, conflict, precondition…) with safe messages and codes, mapped to HTTP and gRPC statuses |
+| `retry` | Retry with exponential backoff and jitter; retries only error kinds worth retrying |
+| `health` | Concurrent health checks with timeouts, served by the HTTP and gRPC adapters |
+| `ddd` | Aggregate root with `ID` and `Version`, and recorded domain events |
+| `event` | Event `Message`, the `Publisher` port, JSON encoding and a typed `Mux`, which is also an in-memory publisher |
+| `money` | Exact amounts in minor units, per-currency decimals, and splits that never lose a cent |
 
-## Example
-
-```go
-package main
-
-import (
-	"context"
-
-	"gokoda.dev/core/app"
-	"gokoda.dev/core/log"
-)
-
-func main() {
-	logger := log.New(log.Options{Service: "payrun-service"})
-
-	a := app.New(logger)
-	a.Add(app.Func("http", startHTTP, stopHTTP))
-
-	if err := a.Run(context.Background()); err != nil {
-		logger.Error("stopped with error", "err", err)
-	}
-}
-```
+There is no global state, no `init()` side effect and no dependency injection framework: build things with
+constructors and hand them to `app.Add`.
 
 ## The Gokoda family
 
@@ -50,7 +47,7 @@ func main() {
 | `gokoda.dev/core` | This module |
 | `gokoda.dev/plug` | Infrastructure adapters (`plug/pg`, `plug/http`, `plug/grpc-server`, `plug/grpc-client`, `plug/pulsar`, `plug/redis`, `plug/es`) |
 | `gokoda.dev/orm` | Light ORM on Postgres: typed repositories, query builder, transactions, optimistic locking and the outbox |
-| `gokoda.dev/ids` | ID generation |
+| `gokoda.dev/ids` | Sortable, prefixed IDs (`emp_01JF…`) |
 
 ## Licence
 
