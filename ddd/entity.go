@@ -38,19 +38,24 @@ func (id ID[T]) IsZero() bool { return id == "" }
 //
 //	type Payslip struct {
 //		ddd.Entity[ddd.ID[Payslip]]
-//		Net int64
+//		net int64
 //	}
+//
+//	s := Payslip{Entity: ddd.NewEntity(ddd.NewID[Payslip]("slip")), net: 850_00}
 type Entity[K comparable] struct {
-	ID K `db:"id,pk" json:"id"`
+	id K `db:"id,pk"`
 }
 
-// Identity returns the entity's ID.
-func (e Entity[K]) Identity() K { return e.ID }
+// NewEntity returns an Entity with the given ID.
+func NewEntity[K comparable](id K) Entity[K] { return Entity[K]{id: id} }
+
+// ID returns the entity's identity.
+func (e Entity[K]) ID() K { return e.id }
 
 // SameAs reports whether two entities have the same, non-zero identity.
-func (e Entity[K]) SameAs(other interface{ Identity() K }) bool {
+func (e Entity[K]) SameAs(other interface{ ID() K }) bool {
 	var zero K
-	return e.ID != zero && e.ID == other.Identity()
+	return e.id != zero && e.id == other.ID()
 }
 
 // Validator is implemented by value objects that check their own rules.

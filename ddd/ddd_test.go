@@ -21,14 +21,13 @@ func (paid) EventName() string { return "payrun.paid" }
 
 type payRun struct {
 	Root
-	Status string `db:"status" json:"status"`
+	status string
 }
 
 func TestRecordAndPull(t *testing.T) {
-	p := &payRun{}
+	p := &payRun{Root: NewRoot("run_1")}
 	before := time.Now().UTC()
-	p.Record(approved{By: "ada"}) // recorded before the ID is set
-	p.ID = "run_1"
+	p.Record(approved{By: "ada"})
 	p.Record(paid{Amount: 100})
 
 	if got := p.Events(); len(got) != 2 || got[0].AggregateID != "run_1" {
@@ -61,39 +60,57 @@ func TestRecordAndPull(t *testing.T) {
 	}
 }
 
-func TestPullDoesNotOverwriteKeyOfEarlierPull(t *testing.T) {
-	p := &payRun{Root: Root{ID: "a"}}
-	p.Record(paid{})
-	evs := p.Events()
-	p.ID = "b"
-	if evs[0].AggregateID != "a" {
-		t.Error("Events result changed after the fact")
+func TestRoot(t *testing.T) {
+	before := time.Now().UTC()
+	r := NewRoot("run_1")
+	if r.ID() != "run_1" || r.Version() != 0 || !r.IsNew() || r.CreateTime().Before(before) || !r.UpdateTime().Equal(r.CreateTime()) {
+		t.Errorf("NewRoot = %+v", r)
+	}
+	if r.IsDeleted() || r.DeleteTime() != nil {
+		t.Error("a new root is not deleted")
+	}
+	at := time.Date(2026, 12, 6, 10, 0, 0, 0, time.FixedZone("x", 3600))
+	if !r.SoftDelete(at) || r.SoftDelete(at) || !r.IsDeleted() || r.DeleteTime().Location() != time.UTC {
+		t.Errorf("SoftDelete = %v", r.DeleteTime())
+	}
+	*r.DeleteTime() = time.Time{}
+	if r.DeleteTime().IsZero() {
+		t.Error("DeleteTime must return a copy")
+	}
+	if !r.Undelete() || r.Undelete() || r.IsDeleted() {
+		t.Error("Undelete")
+	}
+
+	created := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+	stored := RestoreRoot("run_2", 7, created, created.Add(time.Hour), &at)
+	if stored.ID() != "run_2" || stored.Version() != 7 || stored.IsNew() || !stored.CreateTime().Equal(created) || !stored.IsDeleted() {
+		t.Errorf("RestoreRoot = %+v", stored)
 	}
 }
 
 func TestAggregateInterface(t *testing.T) {
-	var a Aggregate = &payRun{Root: Root{ID: "x", Version: 3}}
-	r := a.AggregateRoot()
-	r.Version++
-	if a.(*payRun).Version != 4 {
+	var a Aggregate = &payRun{Root: RestoreRoot("x", 3, time.Time{}, time.Time{}, nil)}
+	if a.AggregateRoot() != &a.(*payRun).Root {
 		t.Error("AggregateRoot should return the embedded root")
 	}
 }
 
-func TestRootTagsAndJSON(t *testing.T) {
-	f, _ := reflect.TypeFor[Root]().FieldByName("ID")
-	v, _ := reflect.TypeFor[Root]().FieldByName("Version")
-	if f.Tag.Get("db") != "id,pk" || v.Tag.Get("db") != "version,version" {
-		t.Error("Root db tags changed; github.com/gokoda/orm depends on them")
+func TestRootFieldsArePrivateAndTagged(t *testing.T) {
+	want := map[string]string{"id": "id,pk", "version": "version,version", "createTime": "create_time,created",
+		"updateTime": "update_time,updated", "deleteTime": "delete_time,soft_delete", "events": "-"}
+	typ := reflect.TypeFor[Root]()
+	for i := range typ.NumField() {
+		f := typ.Field(i)
+		if f.IsExported() {
+			t.Errorf("Root.%s is exported", f.Name)
+		}
+		if f.Tag.Get("db") != want[f.Name] {
+			t.Errorf("Root.%s db tag = %q; github.com/gokoda/porm depends on %q", f.Name, f.Tag.Get("db"), want[f.Name])
+		}
 	}
-	p := payRun{Root: Root{ID: "run_1", Version: 2}, Status: "draft"}
-	p.Record(paid{})
-	b, err := json.Marshal(p)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if string(b) != `{"id":"run_1","version":2,"status":"draft"}` {
-		t.Errorf("json = %s", b)
+	b, _ := json.Marshal(payRun{Root: NewRoot("run_1")})
+	if string(b) != `{}` {
+		t.Errorf("an aggregate's state must not leak through json: %s", b)
 	}
 }
 
@@ -102,7 +119,7 @@ type namedRun struct{ Root }
 func (*namedRun) AggregateType() string { return "payroll.run" }
 
 func TestEnvelopeFacts(t *testing.T) {
-	p := &payRun{Root: Root{ID: "run_1", Version: 4}}
+	p := &payRun{Root: RestoreRoot("run_1", 4, time.Time{}, time.Time{}, nil)}
 	p.Record(approved{By: "ada"})
 	p.Record(paid{Amount: 5})
 	evs := p.Events()

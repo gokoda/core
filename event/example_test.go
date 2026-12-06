@@ -26,7 +26,7 @@ func Example() {
 	})
 
 	// Producer side: record on the aggregate, encode, publish.
-	p := &PayRun{Root: ddd.Root{ID: "run_1"}}
+	p := &PayRun{Root: ddd.NewRoot("run_1")}
 	p.Record(PayRunApproved{By: "ada"})
 	msgs, _ := event.Marshal(p.PullEvents()...)
 

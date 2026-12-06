@@ -32,10 +32,10 @@ func TestTypedIDs(t *testing.T) {
 }
 
 func TestEntityIdentity(t *testing.T) {
-	a := payslip{Entity: Entity[ID[payslip]]{ID: "ps_1"}, Net: 1}
-	b := payslip{Entity: Entity[ID[payslip]]{ID: "ps_1"}, Net: 2}
-	c := payslip{Entity: Entity[ID[payslip]]{ID: "ps_2"}}
-	if !a.SameAs(b) || a.SameAs(c) || a.Identity() != "ps_1" {
+	a := payslip{Entity: NewEntity[ID[payslip]]("ps_1"), Net: 1}
+	b := payslip{Entity: NewEntity[ID[payslip]]("ps_1"), Net: 2}
+	c := payslip{Entity: NewEntity[ID[payslip]]("ps_2")}
+	if !a.SameAs(b) || a.SameAs(c) || a.ID() != "ps_1" {
 		t.Error("entities compare by ID")
 	}
 	var zero payslip

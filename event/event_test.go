@@ -28,7 +28,7 @@ func (*paid) EventName() string { return "payrun.paid" }
 type payRun struct{ ddd.Root }
 
 func TestMarshal(t *testing.T) {
-	p := &payRun{Root: ddd.Root{ID: "run_1"}}
+	p := &payRun{Root: ddd.NewRoot("run_1")}
 	p.Record(approved{By: "ada"})
 	p.Record(&paid{Amount: 500})
 
@@ -143,7 +143,7 @@ func TestMuxAsPublisher(t *testing.T) {
 	Handle(mux, func(ctx context.Context, e approved) error { seen = append(seen, e.By); return nil })
 	mux.HandleFunc("fails", func(context.Context, Message) error { return errors.New("boom") })
 
-	p := &payRun{Root: ddd.Root{ID: "run_1"}}
+	p := &payRun{Root: ddd.NewRoot("run_1")}
 	p.Record(approved{By: "a"})
 	p.Record(approved{By: "b"})
 	msgs, _ := Marshal(p.PullEvents()...)
@@ -174,7 +174,7 @@ func TestMuxConcurrent(t *testing.T) {
 }
 
 func TestMarshalCarriesTraceHeaders(t *testing.T) {
-	p := &payRun{Root: ddd.Root{ID: "run_1", Version: 2}}
+	p := &payRun{Root: ddd.RestoreRoot("run_1", 2, time.Time{}, time.Time{}, nil)}
 	p.Record(approved{By: "ada"})
 	ctx := meta.WithCausationID(meta.WithRequestID(context.Background(), "req_1"), "evt_0")
 	msgs, _ := Marshal(ddd.PullEvents(ctx, p)...)
@@ -193,7 +193,7 @@ func TestDispatchSetsCausationAndCorrelation(t *testing.T) {
 	var got []string
 	Handle(mux, func(ctx context.Context, e approved) error {
 		// An aggregate saved here records events caused by this message.
-		q := &payRun{Root: ddd.Root{ID: "run_2"}}
+		q := &payRun{Root: ddd.NewRoot("run_2")}
 		q.Record(&paid{})
 		env := ddd.Events(ctx, q)[0]
 		got = append(got, meta.RequestID(ctx), meta.CausationID(ctx), env.CorrelationID, env.CausationID)
