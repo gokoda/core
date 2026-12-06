@@ -91,7 +91,17 @@ func TestComponentsInDependencyOrder(t *testing.T) {
 	}
 }
 
+// outsideMainModule makes the test's own types count as library types, so
+// a missing provider is an error instead of being built automatically.
+func outsideMainModule(t *testing.T) {
+	t.Helper()
+	prev := mainModule
+	mainModule = func() string { return "example.com/someapp" }
+	t.Cleanup(func() { mainModule = prev })
+}
+
 func TestMissingDependencyShowsPath(t *testing.T) {
+	outsideMainModule(t)
 	c := New()
 	Provide(c, openDB)
 	Provide(c, newRepo)
@@ -173,6 +183,7 @@ type handler struct {
 }
 
 func TestFieldInjection(t *testing.T) {
+	outsideMainModule(t)
 	c := graph()
 	Supply(c, &db{url: "replica"}, Named("replica"))
 
@@ -217,6 +228,57 @@ func TestFieldInjection(t *testing.T) {
 	}
 }
 
+// Untagged dependencies, auto-binding and opting out, as services and
+// controllers use them.
+type payRunService struct {
+	Repo      *repo  // provided
+	Mailer    mailer // the one provider implementing it
+	Audit     *auditLog
+	Limit     int   // plain value: not injected
+	Skipped   *repo `inject:"-"`
+	hidden    *repo // unexported: not injected
+	*embedded       // embedded: not injected
+}
+
+type auditLog struct {
+	Repo *repo
+}
+
+type embedded struct{}
+
+type controller struct {
+	PayRuns *payRunService
+}
+
+func TestUntaggedInjectionAndAutoBind(t *testing.T) {
+	c := graph()
+	ctrl := &controller{}
+	if err := Inject(c, ctrl); err != nil {
+		t.Fatal(err)
+	}
+	s := ctrl.PayRuns
+	if s == nil || s.Repo == nil || s.Mailer == nil || s.Audit == nil || s.Audit.Repo != s.Repo {
+		t.Fatalf("auto-bound service = %+v", s)
+	}
+	if s.Skipped != nil || s.hidden != nil || s.embedded != nil || s.Limit != 0 {
+		t.Errorf("fields that must stay untouched were set: %+v", s)
+	}
+	again := &controller{}
+	_ = Inject(c, again)
+	if again.PayRuns != s {
+		t.Error("auto-bound values are singletons")
+	}
+
+	outsideMainModule(t)
+	if err := Inject(New(), &controller{}); err == nil || !strings.Contains(err.Error(), "no provider for *di.payRunService") {
+		t.Errorf("library types are never auto-bound: %v", err)
+	}
+	type withLogger struct{ Log *strings.Builder }
+	if err := Inject(graph(), &withLogger{}); err == nil {
+		t.Error("standard library types are never auto-bound")
+	}
+}
+
 func TestInvoke(t *testing.T) {
 	c := graph()
 	var got string
@@ -254,6 +316,7 @@ func TestContextAndSupplyContext(t *testing.T) {
 }
 
 func TestBuildReportsEveryFailure(t *testing.T) {
+	outsideMainModule(t)
 	c := New()
 	Provide(c, func() (*smtp, error) { return nil, errors.New("smtp down") })
 	Provide(c, newRepo)

@@ -1,8 +1,11 @@
 // Package di is an optional dependency-injection container. Register
 // constructors; the container calls each with dependencies resolved from
 // its parameter types, once, and hands the components it built to app.App
-// in dependency order. It also fills struct fields tagged `inject`, for
-// code that prefers field injection to constructor parameters.
+// in dependency order. It also fills struct fields (see Inject), for code
+// that prefers field injection to constructor parameters: exported
+// interface and struct-pointer fields are dependencies, and structs of the
+// application's own module are built automatically when nothing provides
+// them.
 //
 //	c := di.New()
 //	di.Supply(c, cfg.Postgres)                   // a ready value
@@ -299,8 +302,25 @@ func (c *Container) resolve(k key) (reflect.Value, error) {
 }
 
 // lookup finds the provider for k, falling back to the single provider
-// implementing an interface type.
+// implementing an interface type, and then to building a struct of the
+// application's own module automatically (see autoBindable).
 func (c *Container) lookup(k key) (*provider, error) {
+	p, err := c.lookupExisting(k)
+	if err == nil || k.name != "" || !autoBindable(k.t) {
+		return p, err
+	}
+	elem := k.t.Elem()
+	fn := reflect.MakeFunc(reflect.FuncOf(nil, []reflect.Type{k.t}, false), func([]reflect.Value) []reflect.Value {
+		return []reflect.Value{reflect.New(elem)}
+	})
+	p = &provider{key: k, fn: fn, origin: "auto-bound " + k.t.String()}
+	c.providers[k] = p
+	return p, nil
+}
+
+// lookupExisting finds a registered provider for k, or the single provider
+// implementing an interface type.
+func (c *Container) lookupExisting(k key) (*provider, error) {
 	if p, ok := c.providers[k]; ok {
 		return p, nil
 	}
