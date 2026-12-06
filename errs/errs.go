@@ -110,23 +110,31 @@ func Wrap(err error, kind Kind, format string, args ...any) error {
 	return &Error{Kind: kind, Message: sprintf(format, args), Err: err}
 }
 
-// Shorthands for New with each kind.
+// Invalid returns an Error of KindInvalid.
 func Invalid(format string, args ...any) *Error { return New(KindInvalid, format, args...) }
-func NotFound(format string, args ...any) *Error {
-	return New(KindNotFound, format, args...)
-}
+
+// NotFound returns an Error of KindNotFound.
+func NotFound(format string, args ...any) *Error { return New(KindNotFound, format, args...) }
+
+// Conflict returns an Error of KindConflict.
 func Conflict(format string, args ...any) *Error { return New(KindConflict, format, args...) }
-func Precondition(format string, args ...any) *Error {
-	return New(KindPrecondition, format, args...)
-}
+
+// Precondition returns an Error of KindPrecondition.
+func Precondition(format string, args ...any) *Error { return New(KindPrecondition, format, args...) }
+
+// Unauthenticated returns an Error of KindUnauthenticated.
 func Unauthenticated(format string, args ...any) *Error {
 	return New(KindUnauthenticated, format, args...)
 }
+
+// Forbidden returns an Error of KindForbidden.
 func Forbidden(format string, args ...any) *Error { return New(KindForbidden, format, args...) }
+
+// Exhausted returns an Error of KindExhausted.
 func Exhausted(format string, args ...any) *Error { return New(KindExhausted, format, args...) }
-func Unavailable(format string, args ...any) *Error {
-	return New(KindUnavailable, format, args...)
-}
+
+// Unavailable returns an Error of KindUnavailable.
+func Unavailable(format string, args ...any) *Error { return New(KindUnavailable, format, args...) }
 
 // As returns the first *Error in err's chain.
 func As(err error) (*Error, bool) {
