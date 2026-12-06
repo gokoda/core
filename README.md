@@ -34,7 +34,8 @@ if err := a.Run(context.Background()); err != nil {        // SIGINT/SIGTERM sto
 | `schedule` | Recurring jobs as components: `Every`, `Daily`, no overlapping runs, one replica at a time with `Singleton` |
 | `retry` | Retry with exponential backoff and jitter; retries only error kinds worth retrying |
 | `health` | Concurrent health checks with timeouts, served by the HTTP and gRPC adapters |
-| `ddd` | Aggregate root with `ID` and `Version`, recorded events with IDs and trace IDs, a `Repository` port, typed IDs, entities, value objects, violations, rules and specifications |
+| `gokoda` | Assembles a service from modules: `gokoda.New(name).Bind(...).Modules(...).Start()`, with field injection and components started in dependency order |
+| `ddd` | Aggregate root with private id, version and create/update/delete times, recorded events with IDs and trace IDs, a `Repository` port, typed IDs, entities, value objects, violations, rules and specifications |
 | `di` | Optional DI container: constructors resolved by parameter type, `inject` field tags, components handed to `app` in dependency order |
 | `event` | Event `Message`, the `Publisher` port, JSON encoding and a typed `Mux`, which is also an in-memory publisher |
 | `meta` | Request ID and calling service carried in the context, added to logs, propagated by the HTTP and gRPC adapters |
