@@ -31,6 +31,7 @@ if err := a.Run(context.Background()); err != nil {        // SIGINT/SIGTERM sto
 | `config` | Typed settings from environment variables; nested prefixes for adapter configs; secrets masked by `config.Describe` |
 | `log` | `log/slog` with a logger in the context and request-scoped attributes (`log.With(ctx, "request_id", id)`) |
 | `errs` | Error kinds (invalid, not found, conflict, precondition…) with safe messages and codes, mapped to HTTP and gRPC statuses |
+| `schedule` | Recurring jobs as components: `Every`, `Daily`, no overlapping runs, one replica at a time with `Singleton` |
 | `retry` | Retry with exponential backoff and jitter; retries only error kinds worth retrying |
 | `health` | Concurrent health checks with timeouts, served by the HTTP and gRPC adapters |
 | `ddd` | Aggregate root with `ID` and `Version`, recorded events with IDs and trace IDs, a `Repository` port, typed IDs, entities, value objects, violations, rules and specifications |
