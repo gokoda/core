@@ -237,7 +237,8 @@ type payRunService struct {
 	Limit     int   // plain value: not injected
 	Skipped   *repo `inject:"-"`
 	hidden    *repo // unexported: not injected
-	*embedded       // embedded: not injected
+	embedded        // embedded value: not injected
+	*Embedded       // embedded pointer: injected
 }
 
 type auditLog struct {
@@ -245,6 +246,8 @@ type auditLog struct {
 }
 
 type embedded struct{}
+
+type Embedded struct{ Repo *repo }
 
 type controller struct {
 	PayRuns *payRunService
@@ -260,7 +263,10 @@ func TestUntaggedInjectionAndAutoBind(t *testing.T) {
 	if s == nil || s.Repo == nil || s.Mailer == nil || s.Audit == nil || s.Audit.Repo != s.Repo {
 		t.Fatalf("auto-bound service = %+v", s)
 	}
-	if s.Skipped != nil || s.hidden != nil || s.embedded != nil || s.Limit != 0 {
+	if s.Embedded == nil || s.Embedded.Repo != s.Repo {
+		t.Error("an embedded pointer is a dependency")
+	}
+	if s.Skipped != nil || s.hidden != nil || s.Limit != 0 {
 		t.Errorf("fields that must stay untouched were set: %+v", s)
 	}
 	again := &controller{}

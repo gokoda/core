@@ -21,8 +21,9 @@ import (
 // Exported fields whose type is an interface or a pointer to a struct are
 // dependencies without any tag; a tag names the value, makes it optional,
 // opts a field of another type in, or (with "-") opts it out. Embedded
-// fields are skipped unless tagged. Fields that are already set are left
-// alone. Values built by the container are injected automatically; call
+// pointers and interfaces are dependencies too, so an adapter can embed
+// *porm.Repo[T]; embedded struct values are not. Fields that are already
+// set are left alone. Values built by the container are injected automatically; call
 // Inject for structs you create yourself.
 func Inject(c *Container, target any) error {
 	v := reflect.ValueOf(target)
@@ -48,8 +49,8 @@ func (c *Container) injectFields(v reflect.Value) error {
 		if tag == "-" {
 			continue
 		}
-		if !tagged && (f.Anonymous || !f.IsExported() || !dependency(f.Type)) {
-			continue
+		if !tagged && (!f.IsExported() || !dependency(f.Type)) {
+			continue // embedded values (such as grpc's Unimplemented servers) fall here too
 		}
 		if !f.IsExported() {
 			return fmt.Errorf("field %s.%s has an inject tag but is not exported", t, f.Name)
