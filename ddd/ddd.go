@@ -1,74 +1,95 @@
-// Package ddd holds small building blocks for domain-driven design:
-// domain events and an aggregate root that records them.
+// Package ddd holds the building blocks for domain-driven design: an
+// aggregate root that records domain events, and the envelope those events
+// travel in.
 //
 //	type PayRun struct {
 //		ddd.Root
-//		status string
+//		Status string `db:"status"`
 //	}
 //
-//	func (p *PayRun) Approve(by string, at time.Time) {
-//		p.status = "approved"
-//		p.Record(PayRunApproved{Event: ddd.NewEvent(p.ID(), at), By: by})
+//	type PayRunApproved struct {
+//		By string `json:"by"`
 //	}
 //
-// A repository saves the aggregate, then publishes what PullEvents returns
-// (usually through an outbox, in the same transaction).
+//	func (PayRunApproved) EventName() string { return "payrun.approved" }
+//
+//	func (p *PayRun) Approve(by string) error {
+//		if p.Status != "draft" {
+//			return errs.Precondition("only draft pay runs can be approved")
+//		}
+//		p.Status = "approved"
+//		p.Record(PayRunApproved{By: by})
+//		return nil
+//	}
+//
+// A repository saves the aggregate and the events from PullEvents in one
+// transaction (gokoda.dev/orm does this with its outbox).
 package ddd
 
-import "time"
+import (
+	"slices"
+	"time"
+)
 
-// Event is something that happened in the domain.
+// Event is something that happened in the domain. EventName returns a
+// stable name such as "payrun.approved"; consumers route on it, so it must
+// not depend on the value (declare it on the value receiver and return a
+// constant).
 type Event interface {
 	EventName() string
-	AggregateID() string
-	OccurredAt() time.Time
 }
 
-// BaseEvent carries the fields every event has. Embed it and add
-// EventName to the concrete type.
-type BaseEvent struct {
-	Aggregate string    `json:"aggregate_id"`
-	At        time.Time `json:"occurred_at"`
+// Envelope is a recorded event with the facts every event needs.
+type Envelope struct {
+	Event       Event
+	Name        string    // Event.EventName()
+	AggregateID string    // the recording Root's ID; brokers use it as the ordering key
+	OccurredAt  time.Time // when Record was called, in UTC
 }
 
-// NewEvent returns the common fields for an event on aggregate id.
-func NewEvent(aggregateID string, at time.Time) BaseEvent {
-	return BaseEvent{Aggregate: aggregateID, At: at.UTC()}
-}
-
-func (e BaseEvent) AggregateID() string   { return e.Aggregate }
-func (e BaseEvent) OccurredAt() time.Time { return e.At }
-
-// Root is embedded in an aggregate. It holds the aggregate's identity, a
-// version for optimistic concurrency, and the events recorded since load.
+// Root is embedded in an aggregate. ID and Version are exported so ORMs and
+// encoders map them like any other field; the db tags match gokoda.dev/orm.
+// Version is the version the aggregate was loaded at: repositories update
+// "WHERE version = Version" and then increment it.
 type Root struct {
-	id      string
-	version int64
-	events  []Event
+	ID      string `db:"id,pk" json:"id"`
+	Version int64  `db:"version,version" json:"version"`
+
+	events []Envelope
 }
 
-// Init sets the identity and the version the aggregate was loaded at.
-// Call it in constructors and when rebuilding from storage.
-func (r *Root) Init(id string, version int64) {
-	r.id, r.version = id, version
+// Aggregate is implemented by every type that embeds Root.
+type Aggregate interface {
+	AggregateRoot() *Root
 }
 
-// ID returns the aggregate's identity.
-func (r *Root) ID() string { return r.id }
-
-// Version returns the version the aggregate was loaded at. Repositories
-// save with "WHERE version = Version()" and set it to Version()+1.
-func (r *Root) Version() int64 { return r.version }
+// AggregateRoot returns r, so code that receives any aggregate can reach
+// its Root.
+func (r *Root) AggregateRoot() *Root { return r }
 
 // Record adds an event to be published once the aggregate is saved.
-func (r *Root) Record(e Event) { r.events = append(r.events, e) }
+func (r *Root) Record(e Event) {
+	r.events = append(r.events, Envelope{Event: e, Name: e.EventName(), OccurredAt: time.Now().UTC()})
+}
 
-// PullEvents returns the recorded events and clears them.
-func (r *Root) PullEvents() []Event {
-	out := r.events
+// Events returns the events recorded since the last PullEvents, without
+// clearing them. Use it in tests.
+func (r *Root) Events() []Envelope { return r.stamped(slices.Clone(r.events)) }
+
+// PullEvents returns the recorded events and clears them. Each envelope's
+// AggregateID is the Root's ID at the time of the call, so events recorded
+// before the ID was set still carry it.
+func (r *Root) PullEvents() []Envelope {
+	out := r.stamped(r.events)
 	r.events = nil
 	return out
 }
 
-// Saved moves the aggregate to the version a repository just wrote.
-func (r *Root) Saved(version int64) { r.version = version }
+func (r *Root) stamped(evs []Envelope) []Envelope {
+	for i := range evs {
+		if evs[i].AggregateID == "" {
+			evs[i].AggregateID = r.ID
+		}
+	}
+	return evs
+}

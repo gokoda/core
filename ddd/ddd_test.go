@@ -1,60 +1,94 @@
-package ddd_test
+package ddd
 
 import (
+	"encoding/json"
+	"reflect"
 	"testing"
 	"time"
-
-	"gokoda.dev/core/ddd"
 )
 
-type runApproved struct {
-	ddd.BaseEvent
-	By string
-}
+type approved struct{ By string }
 
-func (runApproved) EventName() string { return "payrun.approved" }
+func (approved) EventName() string { return "payrun.approved" }
+
+type paid struct{ Amount int64 }
+
+func (paid) EventName() string { return "payrun.paid" }
 
 type payRun struct {
-	ddd.Root
-	status string
+	Root
+	Status string `db:"status" json:"status"`
 }
 
-func newPayRun(id string) *payRun {
-	p := &payRun{status: "reviewed"}
-	p.Init(id, 3)
-	return p
+func TestRecordAndPull(t *testing.T) {
+	p := &payRun{}
+	before := time.Now().UTC()
+	p.Record(approved{By: "ada"}) // recorded before the ID is set
+	p.ID = "run_1"
+	p.Record(paid{Amount: 100})
+
+	if got := p.Events(); len(got) != 2 || got[0].AggregateID != "run_1" {
+		t.Fatalf("Events = %+v", got)
+	}
+	if len(p.Events()) != 2 {
+		t.Fatal("Events must not clear")
+	}
+
+	evs := p.PullEvents()
+	if len(evs) != 2 {
+		t.Fatalf("PullEvents len = %d", len(evs))
+	}
+	if evs[0].Name != "payrun.approved" || evs[1].Name != "payrun.paid" {
+		t.Errorf("names = %s, %s", evs[0].Name, evs[1].Name)
+	}
+	if evs[0].Event.(approved).By != "ada" {
+		t.Errorf("event = %+v", evs[0].Event)
+	}
+	for _, e := range evs {
+		if e.AggregateID != "run_1" {
+			t.Errorf("AggregateID = %q", e.AggregateID)
+		}
+		if e.OccurredAt.Before(before) || e.OccurredAt.Location() != time.UTC {
+			t.Errorf("OccurredAt = %v", e.OccurredAt)
+		}
+	}
+	if len(p.PullEvents()) != 0 || len(p.Events()) != 0 {
+		t.Error("PullEvents did not clear")
+	}
 }
 
-func (p *payRun) approve(by string, at time.Time) {
-	p.status = "approved"
-	p.Record(runApproved{BaseEvent: ddd.NewEvent(p.ID(), at), By: by})
-}
-
-func TestRecordAndPullEvents(t *testing.T) {
-	at := time.Date(2026, 12, 31, 9, 0, 0, 0, time.UTC)
-	p := newPayRun("run-2026-12")
-	p.approve("finance-approver", at)
-
-	events := p.PullEvents()
-	if len(events) != 1 {
-		t.Fatalf("got %d events, want 1", len(events))
-	}
-	e := events[0]
-	if e.EventName() != "payrun.approved" || e.AggregateID() != "run-2026-12" || !e.OccurredAt().Equal(at) {
-		t.Fatalf("unexpected event: %+v", e)
-	}
-	if len(p.PullEvents()) != 0 {
-		t.Fatal("PullEvents should clear the recorded events")
+func TestPullDoesNotOverwriteKeyOfEarlierPull(t *testing.T) {
+	p := &payRun{Root: Root{ID: "a"}}
+	p.Record(paid{})
+	evs := p.Events()
+	p.ID = "b"
+	if evs[0].AggregateID != "a" {
+		t.Error("Events result changed after the fact")
 	}
 }
 
-func TestVersionTracksSaves(t *testing.T) {
-	p := newPayRun("run-1")
-	if p.Version() != 3 {
-		t.Fatalf("Version = %d, want 3", p.Version())
+func TestAggregateInterface(t *testing.T) {
+	var a Aggregate = &payRun{Root: Root{ID: "x", Version: 3}}
+	r := a.AggregateRoot()
+	r.Version++
+	if a.(*payRun).Version != 4 {
+		t.Error("AggregateRoot should return the embedded root")
 	}
-	p.Saved(p.Version() + 1)
-	if p.Version() != 4 {
-		t.Fatalf("Version = %d, want 4", p.Version())
+}
+
+func TestRootTagsAndJSON(t *testing.T) {
+	f, _ := reflect.TypeFor[Root]().FieldByName("ID")
+	v, _ := reflect.TypeFor[Root]().FieldByName("Version")
+	if f.Tag.Get("db") != "id,pk" || v.Tag.Get("db") != "version,version" {
+		t.Error("Root db tags changed; gokoda.dev/orm depends on them")
+	}
+	p := payRun{Root: Root{ID: "run_1", Version: 2}, Status: "draft"}
+	p.Record(paid{})
+	b, err := json.Marshal(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(b) != `{"id":"run_1","version":2,"status":"draft"}` {
+		t.Errorf("json = %s", b)
 	}
 }
