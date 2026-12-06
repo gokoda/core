@@ -1,5 +1,13 @@
-// Package log sets up structured logging on top of log/slog, with the
-// service name on every line and a logger carried in the context.
+// Package log sets up structured logging on top of log/slog: a logger built
+// from a Config that config.Load can fill, a logger carried in the context,
+// and request-scoped attributes that appear on every line logged with that
+// context.
+//
+//	ctx = log.With(ctx, "request_id", id)
+//	log.Info(ctx, "payrun approved", "payrun", p.ID) // includes request_id
+//
+// Everything is plain slog: *log.Logger is *slog.Logger, so any library that
+// takes a *slog.Logger works with it.
 package log
 
 import (
@@ -13,37 +21,32 @@ import (
 // Logger is the standard library's structured logger.
 type Logger = slog.Logger
 
-// Options configures New.
-type Options struct {
-	Service string    // added to every line as "service"
-	Level   string    // debug, info (default), warn or error
-	Text    bool      // human-readable text instead of JSON
-	Output  io.Writer // defaults to os.Stdout
+// Config chooses the level and format. Its zero value logs JSON at info.
+type Config struct {
+	Level  string    `env:"LOG_LEVEL" default:"info"`  // debug, info, warn or error
+	Format string    `env:"LOG_FORMAT" default:"json"` // json or text
+	Output io.Writer // defaults to os.Stdout; not loaded from the environment
 }
 
-// New returns a logger for a service.
-func New(o Options) *Logger {
-	out := o.Output
+// New returns a logger built from cfg. Attributes added to a context with
+// With are included on every record logged with that context.
+func New(cfg Config) *Logger {
+	out := cfg.Output
 	if out == nil {
 		out = os.Stdout
 	}
-	ho := &slog.HandlerOptions{Level: ParseLevel(o.Level)}
-
+	ho := &slog.HandlerOptions{Level: ParseLevel(cfg.Level)}
 	var h slog.Handler
-	if o.Text {
+	if strings.EqualFold(strings.TrimSpace(cfg.Format), "text") {
 		h = slog.NewTextHandler(out, ho)
 	} else {
 		h = slog.NewJSONHandler(out, ho)
 	}
-
-	l := slog.New(h)
-	if o.Service != "" {
-		l = l.With("service", o.Service)
-	}
-	return l
+	return slog.New(NewHandler(h))
 }
 
-// ParseLevel turns "debug", "warn" or "error" into a level; anything else is info.
+// ParseLevel turns "debug", "warn" or "error" into a level; anything else is
+// info.
 func ParseLevel(s string) slog.Level {
 	switch strings.ToLower(strings.TrimSpace(s)) {
 	case "debug":
@@ -57,17 +60,67 @@ func ParseLevel(s string) slog.Level {
 	}
 }
 
-type ctxKey struct{}
+type loggerKey struct{}
 
-// WithContext returns a copy of ctx that carries the logger.
+// WithContext returns a copy of ctx that carries l.
 func WithContext(ctx context.Context, l *Logger) context.Context {
-	return context.WithValue(ctx, ctxKey{}, l)
+	return context.WithValue(ctx, loggerKey{}, l)
 }
 
-// FromContext returns the logger carried in ctx, or slog's default logger.
+// FromContext returns the logger carried in ctx, or slog.Default().
 func FromContext(ctx context.Context) *Logger {
-	if l, ok := ctx.Value(ctxKey{}).(*Logger); ok {
+	if l, ok := ctx.Value(loggerKey{}).(*Logger); ok {
 		return l
 	}
 	return slog.Default()
+}
+
+type attrsKey struct{}
+
+// With returns a copy of ctx with extra attributes, given as alternating
+// keys and values or slog.Attr values, as in slog.Logger.With. Records logged
+// with the returned context include them, through any logger built by New
+// or wrapped with NewHandler.
+func With(ctx context.Context, args ...any) context.Context {
+	if len(args) == 0 {
+		return ctx
+	}
+	r := slog.NewRecord(timeZero, 0, "", 0)
+	r.Add(args...)
+	prev := attrsFrom(ctx)
+	attrs := make([]slog.Attr, 0, len(prev)+r.NumAttrs())
+	attrs = append(attrs, prev...)
+	r.Attrs(func(a slog.Attr) bool {
+		attrs = append(attrs, a)
+		return true
+	})
+	return context.WithValue(ctx, attrsKey{}, attrs)
+}
+
+func attrsFrom(ctx context.Context) []slog.Attr {
+	if ctx == nil {
+		return nil
+	}
+	attrs, _ := ctx.Value(attrsKey{}).([]slog.Attr)
+	return attrs
+}
+
+// Debug logs at debug level with the context's logger and attributes.
+func Debug(ctx context.Context, msg string, args ...any) {
+	FromContext(ctx).DebugContext(ctx, msg, args...)
+}
+
+// Info logs at info level with the context's logger and attributes.
+func Info(ctx context.Context, msg string, args ...any) {
+	FromContext(ctx).InfoContext(ctx, msg, args...)
+}
+
+// Warn logs at warn level with the context's logger and attributes.
+func Warn(ctx context.Context, msg string, args ...any) {
+	FromContext(ctx).WarnContext(ctx, msg, args...)
+}
+
+// Error logs at error level with the context's logger and attributes.
+func Error(ctx context.Context, msg string, args ...any) {
+	FromContext(ctx).ErrorContext(ctx, msg, args...)
 }
