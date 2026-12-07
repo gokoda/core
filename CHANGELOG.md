@@ -2,7 +2,7 @@
 
 All notable changes to `github.com/gokoda/core`. Versions follow [semantic versioning](https://semver.org); before v1, a minor version may change the API.
 
-## Unreleased
+## v0.4.0 (2026-12-07)
 
 Ports for choosing each event's topic and encoding, implemented by the new `github.com/gokoda/plug/events`.
 
