@@ -2,7 +2,7 @@
 
 All notable changes to `github.com/gokoda/core`. Versions follow [semantic versioning](https://semver.org); before v1, a minor version may change the API.
 
-## Unreleased (planned v0.2.0)
+## v0.2.0 (2026-12-07)
 
 The domain carries no persistence detail.
 
@@ -12,7 +12,7 @@ The domain carries no persistence detail.
 
 ### Upgrading
 
-Use porm with persistence records (unreleased, planned v0.3.0) or later with this release: earlier porm versions read the tags and would map `ddd.Root`'s events and lose its roles.
+Use porm v0.3.0 or later with this release: earlier porm versions read the tags and would map `ddd.Root`'s events and lose its roles.
 
 ## v0.1.0 (2026-12-06)
 
