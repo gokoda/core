@@ -35,7 +35,7 @@ if err := a.Run(context.Background()); err != nil {        // SIGINT/SIGTERM sto
 | `retry` | Retry with exponential backoff and jitter; retries only error kinds worth retrying |
 | `health` | Concurrent health checks with timeouts, served by the HTTP and gRPC adapters |
 | `gokoda` | Assembles a service from modules: `gokoda.New(name).Bind(...).Modules(...).Start()`, with field injection and components started in dependency order |
-| `ddd` | Aggregate root with private id, version and create/update/delete times, recorded events with IDs and trace IDs, a `Repository` port, typed IDs, entities, value objects, violations, rules and specifications |
+| `ddd` | Aggregate root with private id, version and create/update/delete times and no persistence tags, recorded events with IDs and trace IDs, a `Repository` port, typed IDs, entities, value objects, violations, rules and specifications |
 | `di` | Optional DI container: constructors resolved by parameter type, `inject` field tags, components handed to `app` in dependency order |
 | `event` | Event `Message`, the `Publisher` port, JSON encoding and a typed `Mux`, which is also an in-memory publisher |
 | `meta` | Request ID and calling service carried in the context, added to logs, propagated by the HTTP and gRPC adapters |
@@ -50,8 +50,12 @@ There is no global state and no `init()` side effect. Build things with plain co
 | --- | --- |
 | `github.com/gokoda/core` | This module |
 | `github.com/gokoda/plug` | Infrastructure adapters (`plug/pg`, `plug/http`, `plug/grpc-server`, `plug/grpc-client`, `plug/pulsar`, `plug/redis`, `plug/es`) |
-| `github.com/gokoda/orm` | Light ORM on Postgres: typed repositories, query builder, transactions, optimistic locking and the outbox |
+| `github.com/gokoda/porm` | Light ORM on Postgres: typed repositories, persistence records for pure domain models, query builder, transactions, optimistic locking, tables from the models and the outbox |
 | `github.com/gokoda/ids` | Sortable, prefixed IDs (`emp_01JF…`) |
+
+## Changes
+
+See [CHANGELOG.md](CHANGELOG.md).
 
 ## Licence
 
