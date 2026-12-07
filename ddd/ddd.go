@@ -73,18 +73,17 @@ type Typed interface {
 // the aggregate's own methods change them; read them with ID, Version,
 // CreateTime, UpdateTime and DeleteTime.
 //
-// The db tags tell github.com/gokoda/porm what each field is: the primary
-// key, the version it checks and increments, the times it stamps on insert
-// and update, and the soft-delete time. porm reads and writes these private
-// fields itself, so aggregates need no persistence code.
+// Root carries no persistence detail: a repository maps it however it
+// stores aggregates (github.com/gokoda/porm knows Root by its type, and can
+// store an aggregate through a persistence record of its own).
 type Root struct {
-	id         string     `db:"id,pk"`
-	version    int64      `db:"version,version"`
-	createTime time.Time  `db:"create_time,created"`
-	updateTime time.Time  `db:"update_time,updated"`
-	deleteTime *time.Time `db:"delete_time,soft_delete"`
+	id         string
+	version    int64
+	createTime time.Time
+	updateTime time.Time
+	deleteTime *time.Time
 
-	events []Envelope `db:"-"`
+	events []Envelope
 }
 
 // NewRoot starts a new aggregate with the given ID, created now. Use it in

@@ -43,7 +43,7 @@ func (id ID[T]) IsZero() bool { return id == "" }
 //
 //	s := Payslip{Entity: ddd.NewEntity(ddd.NewID[Payslip]("slip")), net: 850_00}
 type Entity[K comparable] struct {
-	id K `db:"id,pk"`
+	id K
 }
 
 // NewEntity returns an Entity with the given ID.

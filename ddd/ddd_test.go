@@ -95,18 +95,23 @@ func TestAggregateInterface(t *testing.T) {
 	}
 }
 
-func TestRootFieldsArePrivateAndTagged(t *testing.T) {
-	want := map[string]string{"id": "id,pk", "version": "version,version", "createTime": "create_time,created",
-		"updateTime": "update_time,updated", "deleteTime": "delete_time,soft_delete", "events": "-"}
+func TestRootFieldsArePrivateAndUntagged(t *testing.T) {
+	// github.com/gokoda/porm knows Root's fields by these names.
+	want := []string{"id", "version", "createTime", "updateTime", "deleteTime", "events"}
 	typ := reflect.TypeFor[Root]()
+	var got []string
 	for i := range typ.NumField() {
 		f := typ.Field(i)
+		got = append(got, f.Name)
 		if f.IsExported() {
 			t.Errorf("Root.%s is exported", f.Name)
 		}
-		if f.Tag.Get("db") != want[f.Name] {
-			t.Errorf("Root.%s db tag = %q; github.com/gokoda/porm depends on %q", f.Name, f.Tag.Get("db"), want[f.Name])
+		if f.Tag != "" {
+			t.Errorf("Root.%s has tag %q; the domain carries no persistence detail", f.Name, f.Tag)
 		}
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("Root fields = %v, want %v", got, want)
 	}
 	b, _ := json.Marshal(payRun{Root: NewRoot("run_1")})
 	if string(b) != `{}` {
