@@ -68,6 +68,16 @@ There is no global state and no `init()` side effect. Build things with plain co
 
 Levels are colored, the `component` attribute gets its own column (16 characters, widened to fit names up to 24), durations are rounded, and long or multi-line errors go on their own indented lines. The service and version appear once, in the banner, instead of on every line. `LOG_FORMAT=json`, `text` or `pretty` forces a format, and `NO_COLOR` turns colors off. Outside `gokoda`, use `log.NewPrettyHandler` and `app.WithBanner`.
 
+## Environment
+
+`ENVIRONMENT` names where a service runs, such as `prod` or `staging`:
+
+```sh
+ENVIRONMENT=prod
+```
+
+It is a label, not a mode: Gokoda behaves the same whatever it says, and each behaviour keeps its own setting (`LOG_FORMAT`, `OTEL_SAMPLE_RATIO`, …). The name appears in the banner (`auth-service · v1.4.0 · env prod · go1.26.5 · pid 1`) and as `environment` on every JSON log line. `plug/telemetry` reports it as `deployment.environment.name` unless `OTEL_ENVIRONMENT` says otherwise. Modules read it with `b.Environment()`, the app with `a.Environment()`, and `app.WithEnvironment` sets it without gokoda.
+
 ## The Gokoda family
 
 | Module | Purpose |

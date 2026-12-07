@@ -2,6 +2,13 @@
 
 All notable changes to `github.com/gokoda/core`. Versions follow [semantic versioning](https://semver.org); before v1, a minor version may change the API.
 
+## Unreleased
+
+### Added
+
+- `ENVIRONMENT` names where a service runs, such as `prod`. It is only a label: it appears in the start-up banner (`env prod`) and as `environment` on every log line (left off pretty lines, like the service and version), and `plug/telemetry` reports it. It changes no behaviour.
+- `app.WithEnvironment(name)` and `App.Environment()`; `gokoda.Binder.Environment()` for modules.
+
 ## v0.4.1 (2026-12-07)
 
 ### Fixed

@@ -55,6 +55,7 @@ const (
 // App holds the components of one service.
 type App struct {
 	name, version string
+	environment   string
 	log           *slog.Logger
 	banner        io.Writer
 	bannerColor   bool
@@ -77,6 +78,11 @@ func WithLogger(l *slog.Logger) Option { return func(a *App) { a.log = l } }
 // WithVersion sets the version logged at start (default: the main module's
 // version from the build info, or "dev").
 func WithVersion(v string) Option { return func(a *App) { a.version = v } }
+
+// WithEnvironment names where the service runs, such as "prod" or
+// "staging". It only labels the service: it appears in the banner and on
+// every log line, and changes no behaviour.
+func WithEnvironment(name string) Option { return func(a *App) { a.environment = name } }
 
 // WithStopTimeout sets how long stopping all components may take (default 15s).
 func WithStopTimeout(d time.Duration) Option { return func(a *App) { a.stopTimeout = d } }
@@ -107,6 +113,9 @@ func New(name string, opts ...Option) *App {
 		a.version = buildVersion()
 	}
 	a.log = a.log.With("service", a.name, "version", a.version)
+	if a.environment != "" {
+		a.log = a.log.With("environment", a.environment)
+	}
 	a.health.Add("app", a.checkRunning)
 	return a
 }
@@ -127,7 +136,11 @@ func (a *App) Add(cs ...Component) {
 // adding checks that aren't components.
 func (a *App) Health() *health.Registry { return &a.health }
 
-// Logger returns the app's logger, with the service name and version.
+// Environment returns the name set with WithEnvironment, or "".
+func (a *App) Environment() string { return a.environment }
+
+// Logger returns the app's logger, with the service name, version and
+// environment.
 func (a *App) Logger() *slog.Logger { return a.log }
 
 // Run starts every component, blocks until ctx is done, a signal arrives or

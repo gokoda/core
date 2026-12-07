@@ -21,8 +21,8 @@ const logo = `   ____       _             _
  | |_| | (_) |   < (_) | (_| | (_| |
   \____|\___/|_|\_\___/ \__,_|\__,_|`
 
-// printBanner writes the logo, then the service, version, Go version and
-// process ID.
+// printBanner writes the logo, then the service, version, environment, Go
+// version and process ID.
 func (a *App) printBanner() {
 	paint := func(code, s string) string {
 		if !a.bannerColor {
@@ -39,7 +39,11 @@ func (a *App) printBanner() {
 	}
 	b.WriteString(paint("2", "  Go + okada: quick, light, through any traffic") + "\n\n")
 	dot := paint("2", " · ")
-	fmt.Fprintf(&b, "  %s%s%s%s%s%spid %d\n\n",
-		paint("1", a.name), dot, paint("33", a.version), dot, runtime.Version(), dot, os.Getpid())
+	facts := []string{paint("1", a.name), paint("33", a.version)}
+	if a.environment != "" {
+		facts = append(facts, "env "+paint("1;35", a.environment))
+	}
+	facts = append(facts, runtime.Version(), fmt.Sprintf("pid %d", os.Getpid()))
+	b.WriteString("  " + strings.Join(facts, dot) + "\n\n")
 	_, _ = io.WriteString(a.banner, b.String())
 }

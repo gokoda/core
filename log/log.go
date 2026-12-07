@@ -68,8 +68,8 @@ func New(cfg Config) *Logger {
 	var h slog.Handler
 	switch {
 	case cfg.Pretty():
-		// The banner shows the service and version once.
-		h = NewPrettyHandler(out, PrettyOptions{Level: level, Color: cfg.Color(), Hide: []string{"service", "version"}})
+		// The banner shows the service, version and environment once.
+		h = NewPrettyHandler(out, PrettyOptions{Level: level, Color: cfg.Color(), Hide: []string{"service", "version", "environment"}})
 	case strings.EqualFold(strings.TrimSpace(cfg.Format), "text"):
 		h = slog.NewTextHandler(out, ho)
 	default:

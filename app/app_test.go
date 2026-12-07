@@ -286,3 +286,21 @@ func TestBanner(t *testing.T) {
 		}
 	}
 }
+
+func TestEnvironmentLabelsBannerAndLogs(t *testing.T) {
+	var banner, logs bytes.Buffer
+	a := New("payroll", WithVersion("v1.2.3"), WithEnvironment("prod"),
+		WithLogger(log.New(log.Config{Output: &logs})), WithBanner(&banner, false), WithSignals())
+	if a.Environment() != "prod" {
+		t.Errorf("Environment() = %q", a.Environment())
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	_ = a.Run(ctx)
+	if !strings.Contains(banner.String(), "payroll · v1.2.3 · env prod · go") {
+		t.Errorf("banner = %q", banner.String())
+	}
+	if !strings.Contains(logs.String(), `"environment":"prod"`) {
+		t.Errorf("logs = %q", logs.String())
+	}
+}

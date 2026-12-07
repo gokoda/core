@@ -61,6 +61,13 @@ func WithAppOptions(opts ...app.Option) Option {
 	return func(s *Service) { s.appOpts = append(s.appOpts, opts...) }
 }
 
+// serviceConfig holds the settings every service reads.
+type serviceConfig struct {
+	// Environment names where the service runs, such as "prod". It labels
+	// the banner, the logs and telemetry, and changes no behaviour.
+	Environment string `env:"ENVIRONMENT"`
+}
+
 // Service is a service being assembled.
 type Service struct {
 	name    string
@@ -124,6 +131,11 @@ func (s *Service) Build(ctx context.Context) (*app.App, error) {
 		return nil, err
 	}
 	b.logCfg = logCfg
+	var svcCfg serviceConfig
+	if err := config.Load("", &svcCfg); err != nil {
+		return nil, err
+	}
+	b.environment = svcCfg.Environment
 
 	// Values every module may depend on; they exist once Build runs.
 	var a *app.App
@@ -148,7 +160,7 @@ func (s *Service) Build(ctx context.Context) (*app.App, error) {
 	for _, wrap := range b.logWraps {
 		h = wrap(h)
 	}
-	appOpts := []app.Option{app.WithLogger(slog.New(h))}
+	appOpts := []app.Option{app.WithLogger(slog.New(h)), app.WithEnvironment(b.environment)}
 	if b.logCfg.Pretty() {
 		appOpts = append(appOpts, app.WithBanner(b.logCfg.Writer(), b.logCfg.Color()))
 	}
@@ -164,15 +176,20 @@ func (s *Service) Build(ctx context.Context) (*app.App, error) {
 // Binder registers values while a service is assembled. Modules and Bind
 // functions receive it.
 type Binder struct {
-	c        *di.Container
-	service  string
-	logCfg   log.Config
-	logWraps []func(slog.Handler) slog.Handler
-	err      error
+	c           *di.Container
+	service     string
+	logCfg      log.Config
+	environment string
+	logWraps    []func(slog.Handler) slog.Handler
+	err         error
 }
 
 // Service returns the service's name.
 func (b *Binder) Service() string { return b.service }
+
+// Environment returns the ENVIRONMENT the service runs in, such as "prod",
+// or "" when it isn't set. Modules use it to label what they report.
+func (b *Binder) Environment() string { return b.environment }
 
 // Container returns the underlying container, for anything the helpers
 // below don't cover.

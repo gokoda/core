@@ -121,3 +121,20 @@ func TestWiringErrors(t *testing.T) {
 		t.Errorf("unbound port = %v", err)
 	}
 }
+
+func TestEnvironmentFromTheEnvironment(t *testing.T) {
+	t.Setenv("ENVIRONMENT", "staging")
+	t.Setenv("LOG_FORMAT", "json")
+	var seen string
+	svc := New("payroll").Modules(NewModule("probe", func(b *Binder) error {
+		seen = b.Environment()
+		return nil
+	}))
+	a, err := svc.Build(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if seen != "staging" || a.Environment() != "staging" {
+		t.Errorf("module saw %q, app has %q", seen, a.Environment())
+	}
+}
