@@ -58,15 +58,15 @@ There is no global state and no `init()` side effect. Build things with plain co
 
   auth-service · dev · go1.26.5 · pid 62407
 
-13:34:06.285 INFO                 starting components=4
-13:34:06.316 INFO  postgres       connected to postgres host=localhost database=auth schema=auth_service
-13:34:06.316 INFO  postgres       started took=30.4ms
-13:34:06.343 ERROR                stopped with error
-                                    err: start pulsar-publisher: cannot create a producer for persistent://acme/auth/events
-                                         cannot create the pulsar topic: code: 404 reason: Tenant does not exist
+13:34:06.285 INFO                   starting components=4
+13:34:06.316 INFO  postgres         connected to postgres host=localhost database=auth schema=auth_service
+13:34:06.316 INFO  postgres         started took=30.4ms
+13:34:06.343 ERROR                  stopped with error
+                                      err: start pulsar-publisher: cannot create a producer for persistent://acme/auth/events
+                                           cannot create the pulsar topic: code: 404 reason: Tenant does not exist
 ```
 
-Levels are colored, the `component` attribute gets its own column, durations are rounded, and long or multi-line errors go on their own indented lines. The service and version appear once, in the banner, instead of on every line. `LOG_FORMAT=json`, `text` or `pretty` forces a format, and `NO_COLOR` turns colors off. Outside `gokoda`, use `log.NewPrettyHandler` and `app.WithBanner`.
+Levels are colored, the `component` attribute gets its own column (16 characters, widened to fit names up to 24), durations are rounded, and long or multi-line errors go on their own indented lines. The service and version appear once, in the banner, instead of on every line. `LOG_FORMAT=json`, `text` or `pretty` forces a format, and `NO_COLOR` turns colors off. Outside `gokoda`, use `log.NewPrettyHandler` and `app.WithBanner`.
 
 ## The Gokoda family
 

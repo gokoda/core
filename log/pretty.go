@@ -11,6 +11,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 	"unicode"
 )
@@ -55,15 +56,18 @@ func NewPrettyHandler(w io.Writer, o PrettyOptions) slog.Handler {
 	if o.Level == nil {
 		o.Level = slog.LevelInfo
 	}
-	return &prettyHandler{w: w, o: o, mu: &sync.Mutex{}}
+	h := &prettyHandler{w: w, o: o, mu: &sync.Mutex{}, width: &atomic.Int32{}}
+	h.width.Store(minComponentWidth)
+	return h
 }
 
 type prettyHandler struct {
 	w      io.Writer
 	o      PrettyOptions
 	mu     *sync.Mutex
-	attrs  []slog.Attr // from WithAttrs, keys already prefixed with groups
-	prefix string      // open groups, "a.b."
+	width  *atomic.Int32 // the component column, shared by every clone
+	attrs  []slog.Attr   // from WithAttrs, keys already prefixed with groups
+	prefix string        // open groups, "a.b."
 }
 
 const (
@@ -78,9 +82,27 @@ const (
 	cyan    = "\x1b[36m"
 )
 
-// componentWidth is the column the component name is padded to; longer
-// names push the message right rather than being cut.
-const componentWidth = 14
+// The component column is as wide as the longest name logged so far, from
+// minComponentWidth up to maxComponentWidth; longer names push the message
+// right rather than widening every line or being cut.
+const (
+	minComponentWidth = 16
+	maxComponentWidth = 24
+)
+
+// columnFor returns the component column's width, widening it for name.
+func (h *prettyHandler) columnFor(name string) int {
+	n := int32(len(name))
+	for {
+		w := h.width.Load()
+		if n <= w || n > maxComponentWidth {
+			return int(w)
+		}
+		if h.width.CompareAndSwap(w, n) {
+			return int(n)
+		}
+	}
+}
 
 func (h *prettyHandler) Enabled(_ context.Context, l slog.Level) bool {
 	return l >= h.o.Level.Level()
@@ -153,7 +175,8 @@ func (h *prettyHandler) Handle(_ context.Context, r slog.Record) error {
 	b.WriteString(h.level(r.Level))
 	b.WriteByte(' ')
 	b.WriteString(h.paint(blue, component))
-	if pad := componentWidth - len(component); pad > 0 {
+	width := h.columnFor(component)
+	if pad := width - len(component); pad > 0 {
 		b.WriteString(strings.Repeat(" ", pad))
 	}
 	b.WriteByte(' ')
@@ -172,7 +195,7 @@ func (h *prettyHandler) Handle(_ context.Context, r slog.Record) error {
 		b.WriteString(v)
 	}
 	b.WriteByte('\n')
-	indent := strings.Repeat(" ", len("15:04:05.000 LEVEL ")+componentWidth+1)
+	indent := strings.Repeat(" ", len("15:04:05.000 LEVEL ")+width+1)
 	for _, a := range block {
 		color := dim
 		if a.Key == "err" || a.Key == "error" {

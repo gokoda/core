@@ -15,7 +15,7 @@ func TestPrettyLine(t *testing.T) {
 	l.Info("started", "component", "postgres", "took", 29757042*time.Nanosecond, "note", "two words")
 	l.Debug("hidden")
 	got := buf.String()
-	for _, want := range []string{"INFO  postgres       started took=29.8ms note=\"two words\"\n"} {
+	for _, want := range []string{"INFO  postgres         started took=29.8ms note=\"two words\"\n"} {
 		if !strings.Contains(got, want) {
 			t.Errorf("output %q\nlacks %q", got, want)
 		}
@@ -65,5 +65,25 @@ func TestAutoFormat(t *testing.T) {
 	New(Config{Format: "pretty", Output: &buf}).Info("hi", "service", "s", "version", "v")
 	if got := buf.String(); !strings.Contains(got, "INFO") || strings.Contains(got, "service=") {
 		t.Errorf("pretty New = %q", got)
+	}
+}
+
+func TestPrettyColumnFitsLongerNames(t *testing.T) {
+	var buf bytes.Buffer
+	l := slog.New(NewPrettyHandler(&buf, PrettyOptions{}))
+	l.Info("a", "component", "postgres")
+	l.With("x", 1).Info("b", "component", "pulsar-publisher-dlq") // 20: widens every clone
+	l.Info("c", "component", "grpc")
+	l.Info("d", "component", "pulsar-publisher:persistent://acme/ns/events") // too long: overflows
+	lines := strings.Split(strings.TrimRight(buf.String(), "\n"), "\n")
+	col := func(i int) int { return strings.Index(lines[i], " "+string(rune('a'+i))) }
+	if col(0) != len("15:04:05.000 INFO  ")+16 {
+		t.Errorf("first line: message at %d in %q", col(0), lines[0])
+	}
+	if col(1) != col(2) || col(1) != len("15:04:05.000 INFO  ")+20 {
+		t.Errorf("widened lines don't line up:\n%s", buf.String())
+	}
+	if col(3) <= col(2) {
+		t.Errorf("an over-long name was cut:\n%s", buf.String())
 	}
 }

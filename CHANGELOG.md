@@ -2,6 +2,12 @@
 
 All notable changes to `github.com/gokoda/core`. Versions follow [semantic versioning](https://semver.org); before v1, a minor version may change the API.
 
+## v0.4.1 (2026-12-07)
+
+### Fixed
+
+- Pretty logs: the component column is 16 characters wide and widens to fit the longest component name logged, up to 24, so `pulsar-publisher` and the like line up with the other components. Longer names still push the message right instead of being cut.
+
 ## v0.4.0 (2026-12-07)
 
 Ports for choosing each event's topic and encoding, implemented by the new `github.com/gokoda/plug/events`.
