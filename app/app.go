@@ -19,6 +19,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"log/slog"
 	"os"
 	"os/signal"
@@ -55,6 +56,8 @@ const (
 type App struct {
 	name, version string
 	log           *slog.Logger
+	banner        io.Writer
+	bannerColor   bool
 	stopTimeout   time.Duration
 	signals       []os.Signal
 
@@ -94,7 +97,11 @@ func New(name string, opts ...Option) *App {
 		o(a)
 	}
 	if a.log == nil {
-		a.log = log.New(log.Config{})
+		var cfg log.Config
+		a.log = log.New(cfg)
+		if cfg.Pretty() && a.banner == nil {
+			a.banner, a.bannerColor = cfg.Writer(), cfg.Color()
+		}
 	}
 	if a.version == "" {
 		a.version = buildVersion()
@@ -152,6 +159,9 @@ func (a *App) Run(ctx context.Context) error {
 	ctx = log.WithContext(ctx, a.log)
 	ctx = context.WithValue(ctx, appKey{}, a)
 
+	if a.banner != nil {
+		a.printBanner()
+	}
 	a.log.Info("starting", "components", len(a.components))
 	started := 0
 	var cause error

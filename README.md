@@ -29,7 +29,7 @@ if err := a.Run(context.Background()); err != nil {        // SIGINT/SIGTERM sto
 | --- | --- |
 | `app` | Start components in order, stop them in reverse with a deadline; `app.Worker` for loops, `app.Fail(ctx, err)` for fatal errors, built-in readiness |
 | `config` | Typed settings from environment variables; nested prefixes for adapter configs; secrets masked by `config.Describe` |
-| `log` | `log/slog` with a logger in the context and request-scoped attributes (`log.With(ctx, "request_id", id)`) |
+| `log` | `log/slog` with a logger in the context and request-scoped attributes (`log.With(ctx, "request_id", id)`); JSON in containers, aligned colored lines on a terminal |
 | `errs` | Error kinds (invalid, not found, conflict, precondition…) with safe messages and codes, mapped to HTTP and gRPC statuses |
 | `schedule` | Recurring jobs as components: `Every`, `Daily`, no overlapping runs, one replica at a time with `Singleton` |
 | `retry` | Retry with exponential backoff and jitter; retries only error kinds worth retrying |
@@ -43,6 +43,30 @@ if err := a.Run(context.Background()); err != nil {        // SIGINT/SIGTERM sto
 
 There is no global state and no `init()` side effect. Build things with plain constructors and hand them to
 `app.Add`, or let the optional `di` container call those same constructors for you.
+
+## Logs on a terminal
+
+`LOG_FORMAT` is `auto` by default. Run a service by hand and it prints the Gokoda banner and readable logs. In a container, or with its output piped or redirected, it logs JSON:
+
+```text
+   ____       _             _
+  / ___| ___ | | _____   __| | __ _
+ | |  _ / _ \| |/ / _ \ / _` |/ _` |
+ | |_| | (_) |   < (_) | (_| | (_| |
+  \____|\___/|_|\_\___/ \__,_|\__,_|
+  Go + okada: quick, light, through any traffic
+
+  auth-service · dev · go1.26.5 · pid 62407
+
+13:34:06.285 INFO                 starting components=4
+13:34:06.316 INFO  postgres       connected to postgres host=localhost database=auth schema=auth_service
+13:34:06.316 INFO  postgres       started took=30.4ms
+13:34:06.343 ERROR                stopped with error
+                                    err: start pulsar-publisher: cannot create a producer for persistent://acme/auth/events
+                                         cannot create the pulsar topic: code: 404 reason: Tenant does not exist
+```
+
+Levels are colored, the `component` attribute gets its own column, durations are rounded, and long or multi-line errors go on their own indented lines. The service and version appear once, in the banner, instead of on every line. `LOG_FORMAT=json`, `text` or `pretty` forces a format, and `NO_COLOR` turns colors off. Outside `gokoda`, use `log.NewPrettyHandler` and `app.WithBanner`.
 
 ## The Gokoda family
 

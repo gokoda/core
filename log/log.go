@@ -21,25 +21,58 @@ import (
 // Logger is the standard library's structured logger.
 type Logger = slog.Logger
 
-// Config chooses the level and format. Its zero value logs JSON at info.
+// Config chooses the level and format. Its zero value logs at info, pretty
+// on a terminal and JSON otherwise.
 type Config struct {
-	Level  string    `env:"LOG_LEVEL" default:"info"`  // debug, info, warn or error
-	Format string    `env:"LOG_FORMAT" default:"json"` // json or text
+	Level string `env:"LOG_LEVEL" default:"info"` // debug, info, warn or error
+	// Format is json, text, pretty (aligned and colored, for people) or
+	// auto: pretty when Output is a terminal, JSON otherwise, so a service
+	// run by hand reads well and one in a container logs JSON.
+	Format string    `env:"LOG_FORMAT" default:"auto"`
 	Output io.Writer // defaults to os.Stdout; not loaded from the environment
 }
+
+func (c Config) output() io.Writer {
+	if c.Output == nil {
+		return os.Stdout
+	}
+	return c.Output
+}
+
+// Pretty reports whether New writes the pretty format: Format is pretty, or
+// auto (or empty) with a terminal as the output.
+func (c Config) Pretty() bool {
+	switch strings.ToLower(strings.TrimSpace(c.Format)) {
+	case "pretty":
+		return true
+	case "", "auto":
+		return IsTerminal(c.output())
+	default:
+		return false
+	}
+}
+
+// Writer returns the output New writes to.
+func (c Config) Writer() io.Writer { return c.output() }
+
+// Color reports whether pretty output is colored: on a terminal, unless
+// NO_COLOR is set.
+func (c Config) Color() bool { return colors(c.output()) }
 
 // New returns a logger built from cfg. Attributes added to a context with
 // With are included on every record logged with that context.
 func New(cfg Config) *Logger {
-	out := cfg.Output
-	if out == nil {
-		out = os.Stdout
-	}
-	ho := &slog.HandlerOptions{Level: ParseLevel(cfg.Level)}
+	out := cfg.output()
+	level := ParseLevel(cfg.Level)
+	ho := &slog.HandlerOptions{Level: level}
 	var h slog.Handler
-	if strings.EqualFold(strings.TrimSpace(cfg.Format), "text") {
+	switch {
+	case cfg.Pretty():
+		// The banner shows the service and version once.
+		h = NewPrettyHandler(out, PrettyOptions{Level: level, Color: cfg.Color(), Hide: []string{"service", "version"}})
+	case strings.EqualFold(strings.TrimSpace(cfg.Format), "text"):
 		h = slog.NewTextHandler(out, ho)
-	} else {
+	default:
 		h = slog.NewJSONHandler(out, ho)
 	}
 	return slog.New(NewHandler(h))

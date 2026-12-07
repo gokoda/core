@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"log/slog"
 	"strings"
 	"sync"
 	"syscall"
@@ -269,5 +270,19 @@ func TestShutdownRequestedDuringStartStopsStarting(t *testing.T) {
 	}
 	if r.String() != "start:db stop:db" {
 		t.Errorf("calls = %s; http should never start", r.String())
+	}
+}
+
+func TestBanner(t *testing.T) {
+	var buf bytes.Buffer
+	a := New("payroll", WithVersion("v1.2.3"), WithLogger(slog.New(slog.DiscardHandler)), WithBanner(&buf, false), WithSignals())
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	_ = a.Run(ctx)
+	got := buf.String()
+	for _, want := range []string{`/ ___| ___ | |`, "payroll · v1.2.3 · go", "Go + okada"} {
+		if !strings.Contains(got, want) {
+			t.Errorf("banner %q\nlacks %q", got, want)
+		}
 	}
 }

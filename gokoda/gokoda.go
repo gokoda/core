@@ -148,7 +148,11 @@ func (s *Service) Build(ctx context.Context) (*app.App, error) {
 	for _, wrap := range b.logWraps {
 		h = wrap(h)
 	}
-	a = app.New(s.name, append([]app.Option{app.WithLogger(slog.New(h))}, s.appOpts...)...)
+	appOpts := []app.Option{app.WithLogger(slog.New(h))}
+	if b.logCfg.Pretty() {
+		appOpts = append(appOpts, app.WithBanner(b.logCfg.Writer(), b.logCfg.Color()))
+	}
+	a = app.New(s.name, append(appOpts, s.appOpts...)...)
 	if err := b.c.Build(); err != nil {
 		return nil, err
 	}

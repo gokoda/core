@@ -2,6 +2,20 @@
 
 All notable changes to `github.com/gokoda/core`. Versions follow [semantic versioning](https://semver.org); before v1, a minor version may change the API.
 
+## Unreleased
+
+Readable logs on a terminal.
+
+### Added
+
+- `LOG_FORMAT=pretty` (`log.NewPrettyHandler`): one aligned line per record, with colored levels, the `component` attribute in its own column, rounded durations (`29.8ms`), quoted values with spaces, and long or multi-line errors on indented lines. `NO_COLOR` turns colors off, as does output that isn't a terminal.
+- `app.WithBanner(w, color)` prints the Gokoda ASCII banner with the service name, version, Go version and PID when `Run` starts. `gokoda.Service` and `app.New`'s default logger turn it on with the pretty format.
+- `log.Config.Pretty()`, `Color()` and `Writer()`, and `log.IsTerminal`.
+
+### Changed
+
+- `LOG_FORMAT` defaults to `auto`: pretty when the output is a terminal, JSON otherwise. Services in containers, or with their output piped or redirected, still log JSON; a service run by hand in a terminal now logs pretty lines. Set `LOG_FORMAT=json` to keep JSON on a terminal. In the pretty format, `service` and `version` are left off each line, since the banner shows them.
+
 ## v0.2.0 (2026-12-07)
 
 The domain carries no persistence detail.
