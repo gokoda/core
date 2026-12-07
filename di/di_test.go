@@ -369,3 +369,35 @@ func TestConcurrentResolve(t *testing.T) {
 		}
 	}
 }
+
+type alerter interface{ Alert(string) error }
+
+type siren struct{}
+
+func (siren) Alert(string) error { return nil }
+
+type watchman struct{ a alerter }
+
+func TestOptionalParameter(t *testing.T) {
+	newWatchman := func(a Optional[alerter]) *watchman {
+		v, _ := a.Get()
+		return &watchman{v}
+	}
+
+	without := New()
+	Provide(without, newWatchman)
+	if w := MustResolve[*watchman](without); w.a != nil {
+		t.Errorf("no alerter provided, got %v", w.a)
+	}
+
+	with := New()
+	Provide(with, func() siren { return siren{} }, As[alerter]())
+	Provide(with, newWatchman)
+	if w := MustResolve[*watchman](with); w.a == nil {
+		t.Error("the provided alerter was not passed")
+	}
+
+	if v, ok := Some[alerter](siren{}).Get(); !ok || v == nil {
+		t.Error("Some is empty")
+	}
+}

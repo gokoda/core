@@ -359,6 +359,14 @@ func (c *Container) args(ft reflect.Type, origin string) ([]reflect.Value, error
 	}
 	args := make([]reflect.Value, n)
 	for i := range n {
+		if ft.In(i).Implements(optionalType) {
+			v, err := c.resolveOptional(ft.In(i))
+			if err != nil {
+				return nil, err
+			}
+			args[i] = v
+			continue
+		}
 		v, err := c.resolve(key{t: ft.In(i)})
 		if err != nil {
 			return nil, err

@@ -9,6 +9,7 @@ import (
 	"sync"
 
 	"github.com/gokoda/core/ddd"
+	"github.com/gokoda/core/errs"
 	"github.com/gokoda/core/meta"
 )
 
@@ -16,20 +17,48 @@ import (
 // use, and a Mux is safe for concurrent use.
 type Mux struct {
 	mu       sync.RWMutex
-	handlers map[string][]func(context.Context, Message) error
+	handlers map[string][]handler
+	decoder  Decoder
 }
 
+// handler gets the message and, when the Mux has a Decoder that knew it,
+// the decoded event.
+type handler func(ctx context.Context, msg Message, e ddd.Event) error
+
+// MuxOption configures a Mux.
+type MuxOption func(*Mux)
+
+// WithDecoder decodes every message with d before routing it. The decoded
+// event's name chooses the handlers, so a service can decode another
+// service's messages into its own event types. Messages d doesn't know
+// are routed by their name and decoded as JSON, as without a Decoder.
+func WithDecoder(d Decoder) MuxOption { return func(m *Mux) { m.decoder = d } }
+
 // NewMux returns an empty Mux.
-func NewMux() *Mux { return &Mux{} }
+func NewMux(opts ...MuxOption) *Mux {
+	m := &Mux{}
+	for _, o := range opts {
+		o(m)
+	}
+	return m
+}
 
 // Handle registers h for events of type T, routed by T's EventName. The
-// message data is decoded into a T before h is called; a decoding error is
+// event comes from the Mux's Decoder, or else from decoding the message's
+// JSON into a T; a decoding error, or a decoded event that isn't a T, is
 // returned as errs.KindInvalid without calling h.
 func Handle[T ddd.Event](m *Mux, h func(ctx context.Context, e T) error) {
-	m.HandleFunc(eventName[T](), func(ctx context.Context, msg Message) error {
-		e, err := Unmarshal[T](msg)
-		if err != nil {
-			return err
+	m.add(eventName[T](), func(ctx context.Context, msg Message, decoded ddd.Event) error {
+		if decoded == nil {
+			e, err := Unmarshal[T](msg)
+			if err != nil {
+				return err
+			}
+			return h(ctx, e)
+		}
+		e, ok := decoded.(T)
+		if !ok {
+			return errs.Invalid("event %s decoded as %T, but its handler takes %s", msg.Name, decoded, reflect.TypeFor[T]())
 		}
 		return h(ctx, e)
 	})
@@ -39,23 +68,41 @@ func Handle[T ddd.Event](m *Mux, h func(ctx context.Context, e T) error) {
 // decoding. Several handlers may share a name; they run in the order they
 // were registered.
 func (m *Mux) HandleFunc(name string, h func(ctx context.Context, msg Message) error) {
+	m.add(name, func(ctx context.Context, msg Message, _ ddd.Event) error { return h(ctx, msg) })
+}
+
+func (m *Mux) add(name string, h handler) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if m.handlers == nil {
-		m.handlers = make(map[string][]func(context.Context, Message) error)
+		m.handlers = make(map[string][]handler)
 	}
 	m.handlers[name] = append(m.handlers[name], h)
 }
 
-// Dispatch calls every handler registered for msg.Name, in order, with a
+// Dispatch calls every handler registered for msg.Name (or, with a
+// Decoder, the decoded event's name), in order, with a
 // context that carries msg (see MessageFrom), the message's request ID if
 // the context has none, and msg.ID as the causation ID (see core/meta), so
 // events recorded by the handlers point back at this one. All handlers run
 // even if one fails; their errors are joined. A message with no handlers is
-// ignored and Dispatch returns nil.
+// ignored and Dispatch returns nil, as is one the Decoder skips (ErrSkip).
+// Any other decoding error is returned as errs.KindInvalid.
 func (m *Mux) Dispatch(ctx context.Context, msg Message) error {
+	name, decoded := msg.Name, ddd.Event(nil)
+	if m.decoder != nil {
+		e, err := m.decoder.Decode(msg)
+		switch {
+		case errors.Is(err, ErrSkip):
+			return nil
+		case err != nil:
+			return errs.Wrap(err, errs.KindInvalid, "cannot decode event %s", msg.Name)
+		case e != nil:
+			name, decoded = e.EventName(), e
+		}
+	}
 	m.mu.RLock()
-	hs := m.handlers[msg.Name]
+	hs := m.handlers[name]
 	m.mu.RUnlock()
 	if len(hs) == 0 {
 		return nil
@@ -67,7 +114,7 @@ func (m *Mux) Dispatch(ctx context.Context, msg Message) error {
 	ctx = meta.WithCausationID(ctx, msg.ID)
 	var errs []error
 	for _, h := range hs {
-		if err := h(ctx, msg); err != nil {
+		if err := h(ctx, msg, decoded); err != nil {
 			errs = append(errs, err)
 		}
 	}

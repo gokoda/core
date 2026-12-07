@@ -2,6 +2,23 @@
 
 All notable changes to `github.com/gokoda/core`. Versions follow [semantic versioning](https://semver.org); before v1, a minor version may change the API.
 
+## Unreleased
+
+Ports for choosing each event's topic and encoding, implemented by the new `github.com/gokoda/plug/events`.
+
+### Added
+
+- `event.Encoder`, `event.Decoder` and `event.Router`: one-method ports for encoding recorded events (porm uses an Encoder when the service provides one), decoding received messages, and picking a message's topic.
+- `event.WithDecoder` for `NewMux`: the Mux decodes each message once and routes it by the decoded event's name, so a service can decode another service's messages (protobuf, for example) into its own event types. Messages the decoder doesn't know fall back to JSON by message name.
+- `event.ErrSkip`: an Encoder or Decoder returns it to drop an event without failing.
+- `event.NewMessage(env, data)` builds a message with the envelope's ID, key, time and headers around already-encoded data; `Marshal` uses it.
+- `Message.Topic`: the topic a message was received from, set by consumers.
+- `di.Optional[T]` constructor parameters, filled when `T` is provided and empty otherwise, and `di.Some` to build one.
+
+### Changed
+
+- `event.NewMux` takes optional `MuxOption`s; `event.NewMux()` is unchanged.
+
 ## v0.3.0 (2026-12-07)
 
 Readable logs on a terminal.

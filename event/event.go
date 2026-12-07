@@ -11,13 +11,19 @@
 //	err = mux.Dispatch(ctx, msg)
 //
 // Core has no broker: github.com/gokoda/plug/pulsar publishes and consumes
-// Messages, and github.com/gokoda/orm's outbox stores them. A Mux is itself a
+// Messages, and github.com/gokoda/porm's outbox stores them. A Mux is itself a
 // Publisher that dispatches in-process, which is all most unit tests need.
+//
+// Events are JSON by default. To choose each event's topic and encoding
+// (protobuf, for example), a service provides an Encoder, a Decoder and a
+// Router; github.com/gokoda/plug/events builds all three from a list of
+// topics.
 package event
 
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"strconv"
 	"time"
@@ -30,11 +36,36 @@ import (
 type Message struct {
 	ID      string            // unique per message; publishers fill it in when empty
 	Name    string            // the event name, used for routing
+	Topic   string            // the topic it was received from; set by consumers
 	Key     string            // ordering key, usually the aggregate ID
 	Time    time.Time         // when the event occurred
 	Headers map[string]string // optional metadata, e.g. a request ID
 	Data    []byte            // the encoded event (JSON from Marshal)
 }
+
+// Encoder turns a recorded event into a message. porm uses one, when the
+// service provides it, to encode the events of the aggregates it saves.
+type Encoder interface {
+	Encode(env ddd.Envelope) (Message, error)
+}
+
+// Decoder turns a received message back into an event. A Mux uses one,
+// when given, instead of decoding JSON into each handler's type. Decode
+// returns a nil event for a message it doesn't know, which the Mux then
+// handles as JSON.
+type Decoder interface {
+	Decode(m Message) (ddd.Event, error)
+}
+
+// Router picks the topic a message is published to; "" leaves it to the
+// publisher's default topic.
+type Router interface {
+	Route(m Message) string
+}
+
+// ErrSkip, returned by an Encoder or Decoder, drops the event: it isn't
+// published, or isn't handled. It is not a failure.
+var ErrSkip = errors.New("event: skipped")
 
 // Publisher sends messages. Brokers, outboxes and fakes implement it, so
 // the code that produces events doesn't know which one it talks to.
@@ -62,31 +93,39 @@ func Marshal(envs ...ddd.Envelope) ([]Message, error) {
 		if err != nil {
 			return nil, fmt.Errorf("event: encode %s: %w", env.Name, err)
 		}
-		headers := map[string]string{}
-		set := func(k, v string) {
-			if v != "" {
-				headers[k] = v
-			}
-		}
-		set(HeaderRequestID, env.CorrelationID)
-		set(HeaderCausationID, env.CausationID)
-		set(HeaderAggregateType, env.AggregateType)
-		if env.AggregateVersion > 0 {
-			set(HeaderAggregateVersion, strconv.FormatInt(env.AggregateVersion, 10))
-		}
-		if len(headers) == 0 {
-			headers = nil
-		}
-		out = append(out, Message{
-			ID:      env.ID,
-			Name:    env.Name,
-			Key:     env.AggregateID,
-			Time:    env.OccurredAt,
-			Headers: headers,
-			Data:    data,
-		})
+		out = append(out, NewMessage(env, data))
 	}
 	return out, nil
+}
+
+// NewMessage wraps already encoded data in a message carrying env's facts,
+// as Marshal does: the event ID, name, aggregate ID as the key, and the
+// correlation and causation IDs and aggregate type and version as headers.
+// Encoders use it so every encoding carries the same facts.
+func NewMessage(env ddd.Envelope, data []byte) Message {
+	headers := map[string]string{}
+	set := func(k, v string) {
+		if v != "" {
+			headers[k] = v
+		}
+	}
+	set(HeaderRequestID, env.CorrelationID)
+	set(HeaderCausationID, env.CausationID)
+	set(HeaderAggregateType, env.AggregateType)
+	if env.AggregateVersion > 0 {
+		set(HeaderAggregateVersion, strconv.FormatInt(env.AggregateVersion, 10))
+	}
+	if len(headers) == 0 {
+		headers = nil
+	}
+	return Message{
+		ID:      env.ID,
+		Name:    env.Name,
+		Key:     env.AggregateID,
+		Time:    env.OccurredAt,
+		Headers: headers,
+		Data:    data,
+	}
 }
 
 // Unmarshal decodes a message's JSON data into T. A decoding failure is an
