@@ -37,6 +37,7 @@ if err := a.Run(context.Background()); err != nil {        // SIGINT/SIGTERM sto
 | `gokoda` | Assembles a service from modules: `gokoda.New(name).Bind(...).Modules(...).Start()`, with field injection and components started in dependency order |
 | `ddd` | Aggregate root with private id, version and create/update/delete times and no persistence tags, recorded events with IDs and trace IDs, a `Repository` port, typed IDs, entities, value objects, violations, rules and specifications |
 | `di` | Optional DI container: constructors resolved by parameter type, `inject` field tags, `di.Optional[T]` parameters for values another module may provide, components handed to `app` in dependency order |
+| `discovery` | Optional service discovery: servers register their address under the service's name, clients find it by name; `Registry` and `Resolver` ports (implemented by `plug/etcd`), an in-memory version, and the advertised address worked out from the listener |
 | `event` | Event `Message`, the `Publisher` port, JSON encoding and a typed `Mux`, which is also an in-memory publisher; `Encoder`, `Decoder` and `Router` ports for choosing each event's topic and encoding (see `plug/events`) |
 | `meta` | Request ID and calling service carried in the context, added to logs, propagated by the HTTP and gRPC adapters |
 | `money` | Exact amounts in minor units, per-currency decimals, and splits that never lose a cent |

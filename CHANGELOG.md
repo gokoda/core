@@ -2,6 +2,14 @@
 
 All notable changes to `github.com/gokoda/core`. Versions follow [semantic versioning](https://semver.org); before v1, a minor version may change the API.
 
+## Unreleased
+
+### Added
+
+- `discovery`: optional service discovery, for where DNS names don't reach (on Kubernetes, Docker Compose and Railway, `payroll:9090` targets keep working with nothing extra). `Endpoint` is one address of one instance of a service, for one protocol; servers announce theirs to a `Registry`, and clients watch a `Resolver` for the endpoints of the service they call. `plug/etcd` implements both, and the gRPC and HTTP servers and clients use them when a service has a registry.
+- `discovery.Memory`, both ports in memory, for tests; `discovery.Feed`, the latest-list-wins channel behind `Watch`, for implementations.
+- `discovery.AdvertiseAddr` works out the address to register from the listener's: an explicit advertise address wins, a wildcard host becomes this machine's IPv4 address (or global IPv6 address, as on Railway). `discovery.InstanceID` names this process.
+
 ## v0.5.0 (2026-12-07)
 
 ### Added
