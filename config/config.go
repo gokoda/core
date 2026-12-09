@@ -13,8 +13,10 @@
 //	err := config.Load("PAYRUN", &cfg) // PAYRUN_PORT, PAYRUN_LOG_LEVEL, PAYRUN_PG_DSN, …
 //
 // Supported field types: string, bool, integers, floats, time.Duration,
-// anything implementing encoding.TextUnmarshaler, and slices of those
-// (comma-separated). An empty variable counts as unset. `env:"-"` skips a
+// anything implementing encoding.TextUnmarshaler, slices of those
+// (comma-separated), and pointers to those. A pointer stays nil when the
+// variable is unset and has no default, so a *bool can tell "false" from
+// "not configured". An empty variable counts as unset. `env:"-"` skips a
 // field.
 package config
 
@@ -138,6 +140,14 @@ func join(prefix, name string) string {
 }
 
 func set(fv reflect.Value, raw string) error {
+	if fv.Kind() == reflect.Pointer {
+		p := reflect.New(fv.Type().Elem())
+		if err := set(p.Elem(), raw); err != nil {
+			return err
+		}
+		fv.Set(p)
+		return nil
+	}
 	if fv.Kind() == reflect.Slice && !fv.Addr().Type().Implements(textUnmarshalType) {
 		var parts []string
 		for p := range strings.SplitSeq(raw, ",") {
@@ -203,6 +213,12 @@ func setOne(fv reflect.Value, raw string) error {
 }
 
 func format(fv reflect.Value) string {
+	if fv.Kind() == reflect.Pointer {
+		if fv.IsNil() {
+			return ""
+		}
+		return format(fv.Elem())
+	}
 	if m, ok := fv.Interface().(encoding.TextMarshaler); ok {
 		b, err := m.MarshalText()
 		if err == nil {

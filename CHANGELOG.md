@@ -2,6 +2,12 @@
 
 All notable changes to `github.com/gokoda/core`. Versions follow [semantic versioning](https://semver.org); before v1, a minor version may change the API.
 
+## Unreleased
+
+### Added
+
+- `config` loads pointer fields (`*bool`, `*int`, `*time.Duration`, pointers to `TextUnmarshaler` types…). A pointer stays nil when its variable is unset and has no default, so a setting can tell "false" from "not configured"; `Describe` shows nil as empty.
+
 ## v0.6.0 (2026-12-09)
 
 ### Added

@@ -188,3 +188,27 @@ func TestDescribeMasksSecrets(t *testing.T) {
 		t.Error("Describe(non-struct) should be empty")
 	}
 }
+
+func TestPointerFields(t *testing.T) {
+	type cfg struct {
+		Enabled  *bool          `env:"ENABLED" default:"true"`
+		Limit    *int           `env:"LIMIT"`
+		Timeout  *time.Duration `env:"TIMEOUT"`
+		Disabled *bool          `env:"DISABLED"`
+		Addr     *netip.Addr    `env:"ADDR"`
+	}
+	var c cfg
+	if err := load("", &c, env(map[string]string{"LIMIT": "5", "DISABLED": "false", "ADDR": "10.0.0.1"})); err != nil {
+		t.Fatal(err)
+	}
+	if c.Enabled == nil || !*c.Enabled || c.Limit == nil || *c.Limit != 5 || c.Timeout != nil || c.Disabled == nil || *c.Disabled || c.Addr == nil || c.Addr.String() != "10.0.0.1" {
+		t.Fatalf("loaded %+v", c)
+	}
+	if err := load("", &c, env(map[string]string{"ENABLED": "nope"})); err == nil {
+		t.Error("a malformed bool must fail")
+	}
+	d := Describe("", &cfg{Limit: new(int)})
+	if d["LIMIT"] != "0" || d["ENABLED"] != "" {
+		t.Errorf("Describe = %v", d)
+	}
+}
