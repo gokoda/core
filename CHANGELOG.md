@@ -2,6 +2,12 @@
 
 All notable changes to `github.com/gokoda/core`. Versions follow [semantic versioning](https://semver.org); before v1, a minor version may change the API.
 
+## Unreleased
+
+### Changed
+
+- `log`: an attribute from the context (`log.With`, `meta.WithRequestID`…) is no longer written when the record already has its key, from the logger (`slog.Logger.With`, at the same group level) or from the call's own arguments. A logger enriched with `request_id` and a context carrying it now write it once, and an explicit argument wins over the context. A key set twice in the context uses the later value.
+
 ## v0.7.0 (2026-12-09)
 
 ### Added

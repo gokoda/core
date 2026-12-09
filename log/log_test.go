@@ -152,3 +152,33 @@ func TestConcurrentUse(t *testing.T) {
 type writerFunc func([]byte) (int, error)
 
 func (f writerFunc) Write(p []byte) (int, error) { return f(p) }
+
+func TestContextAttrsAreNotDuplicated(t *testing.T) {
+	var buf bytes.Buffer
+	base := New(Config{Output: &buf})
+	ctx := With(context.Background(), "request_id", "req_1", "caller", "ledger")
+	enriched := base.With("request_id", "req_1")
+	ctx = WithContext(ctx, enriched)
+
+	Info(ctx, "logger and context")                        // request_id from the logger only
+	Info(ctx, "explicit", "caller", "billing")             // the argument wins over the context
+	Info(With(ctx, "caller", "payroll"), "set twice")      // the later context value wins
+	enriched.WithGroup("g").InfoContext(ctx, "in a group") // context attrs go inside the group
+	base.InfoContext(ctx, "plain logger")                  // nothing to hide
+
+	lines := strings.Split(strings.TrimSpace(buf.String()), "\n")
+	want := []struct{ requestIDs, callers int }{{1, 1}, {1, 1}, {1, 1}, {2, 1}, {1, 1}}
+	for i, line := range lines {
+		ids, callers := strings.Count(line, `"request_id"`), strings.Count(line, `"caller"`)
+		if ids != want[i].requestIDs || callers != want[i].callers {
+			t.Errorf("line %d: %d request_id, %d caller: %s", i, ids, callers, line)
+		}
+	}
+	m := decode(t, &buf)
+	if m[1]["caller"] != "billing" || m[2]["caller"] != "payroll" {
+		t.Errorf("winners: %v / %v", m[1]["caller"], m[2]["caller"])
+	}
+	if g, _ := m[3]["g"].(map[string]any); g["request_id"] != "req_1" || m[3]["request_id"] != "req_1" {
+		t.Errorf("group line: %v", m[3])
+	}
+}
